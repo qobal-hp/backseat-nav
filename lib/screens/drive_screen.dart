@@ -5,6 +5,7 @@ import 'package:google_navigation_flutter/google_navigation_flutter.dart';
 
 import '../main.dart';
 import '../nav/nav_session.dart';
+import '../nav/places_search.dart';
 import '../theme/backseat_theme.dart';
 import '../widgets/sticker.dart';
 import '../widgets/vehicle_painter.dart';
@@ -22,6 +23,8 @@ class DriveScreen extends StatefulWidget {
 class _DriveScreenState extends State<DriveScreen> {
   GoogleNavigationViewController? _map;
   LatLng? _dest;
+  String? _destName;
+  final PlacesSearch _places = PlacesSearch();
   Marker? _destMarker;
   bool _simulate = false;
   bool _ready = false;
@@ -72,21 +75,37 @@ class _DriveScreenState extends State<DriveScreen> {
   Future<void> _onViewCreated(GoogleNavigationViewController c) async {
     _map = c;
     if (_ready) await c.setMyLocationEnabled(true);
+    await _padMap();
   }
 
-  Future<void> _pickDestination(LatLng p) async {
+  /// Keeps Google's logo and the map's centre clear of our panels.
+  Future<void> _padMap() async {
+    final guiding = _nav.phase == NavPhase.guiding;
+    await _map?.setPadding(EdgeInsets.only(
+      top: guiding ? 150 : 110,
+      bottom: guiding ? 96 : 270,
+    ));
+  }
+
+  Future<void> _pickDestination(LatLng p, {String? name}) async {
     if (_nav.phase == NavPhase.guiding) return;
     final map = _map;
     if (map == null) return;
     if (_destMarker != null) await map.removeMarkers([_destMarker!]);
     final added = await map.addMarkers([
       MarkerOptions(
-          position: p, infoWindow: const InfoWindow(title: 'Destination')),
+          position: p, infoWindow: InfoWindow(title: name ?? 'Destination')),
     ]);
     setState(() {
       _dest = p;
+      _destName = name;
       _destMarker = added.isEmpty ? null : added.first;
     });
+  }
+
+  Future<void> _pickPlace(PlaceResult r) async {
+    await _pickDestination(r.location, name: r.name);
+    await _map?.animateCamera(CameraUpdate.newLatLngZoom(r.location, 15));
   }
 
   Future<void> _go() async {
@@ -105,6 +124,7 @@ class _DriveScreenState extends State<DriveScreen> {
     await map.setNavigationFooterEnabled(false);
     await map.setSpeedLimitIconEnabled(true);
     await map.followMyLocation(CameraPerspective.tilted);
+    await _padMap();
     if (_characterCar) await _showCar();
   }
 
@@ -112,7 +132,11 @@ class _DriveScreenState extends State<DriveScreen> {
     await _nav.stop();
     await _hideCar();
     await _map?.setNavigationUIEnabled(false);
-    setState(() => _dest = null);
+    setState(() {
+      _dest = null;
+      _destName = null;
+    });
+    await _padMap();
   }
 
   Future<void> _showCar() async {
@@ -164,7 +188,7 @@ class _DriveScreenState extends State<DriveScreen> {
             onViewCreated: _onViewCreated,
             initialNavigationUIEnabledPreference:
                 NavigationUIEnabledPreference.disabled,
-            onMapLongClicked: _pickDestination,
+            onMapLongClicked: (p) => _pickDestination(p),
           ),
           SafeArea(
             child: Padding(
@@ -173,7 +197,12 @@ class _DriveScreenState extends State<DriveScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (guiding) _ManeuverBanner(info: _nav.info),
-                  if (!guiding && _dest == null) const _Hint(),
+                  if (!guiding && _nav.phase != NavPhase.arrived)
+                    _SearchBox(
+                      places: _places,
+                      near: () => _nav.position.value,
+                      onPicked: _pickPlace,
+                    ),
                   const Spacer(),
                   if (guiding)
                     StickerButton(
@@ -192,6 +221,7 @@ class _DriveScreenState extends State<DriveScreen> {
                   else
                     _StartPanel(
                       hasDest: _dest != null,
+                      destName: _destName,
                       busy: _nav.phase == NavPhase.routing ||
                           _nav.phase == NavPhase.starting,
                       simulate: _simulate,
@@ -210,21 +240,153 @@ class _DriveScreenState extends State<DriveScreen> {
   }
 }
 
-class _Hint extends StatelessWidget {
-  const _Hint();
+/// Address search with suggestions. Long-pressing the map still works.
+class _SearchBox extends StatefulWidget {
+  const _SearchBox({
+    required this.places,
+    required this.near,
+    required this.onPicked,
+  });
+
+  final PlacesSearch places;
+  final LatLng? Function() near;
+  final ValueChanged<PlaceResult> onPicked;
+
+  @override
+  State<_SearchBox> createState() => _SearchBoxState();
+}
+
+class _SearchBoxState extends State<_SearchBox> {
+  final _ctrl = TextEditingController();
+  final _focus = FocusNode();
+  Timer? _debounce;
+  List<PlaceSuggestion> _results = const [];
+  String? _error;
+  int _query = 0;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _ctrl.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String text) {
+    setState(() {}); // show or hide the clear button
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () => _search(text));
+  }
+
+  Future<void> _search(String text) async {
+    final id = ++_query;
+    try {
+      final r = await widget.places.suggest(text, near: widget.near());
+      if (!mounted || id != _query) return;
+      setState(() {
+        _results = r;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted || id != _query) return;
+      setState(() {
+        _results = const [];
+        _error = '$e';
+      });
+    }
+  }
+
+  Future<void> _pick(PlaceSuggestion s) async {
+    _focus.unfocus();
+    setState(() {
+      _results = const [];
+      _ctrl.text = s.title;
+    });
+    try {
+      widget.onPicked(await widget.places.details(s.placeId));
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = BkColors.of(context);
-    return StickerCard(
-      child: Row(children: [
-        Icon(Icons.touch_app_rounded, color: c.ink),
-        const SizedBox(width: Bk.s3),
-        Expanded(
-          child: Text('Press and hold the map where you want to go.',
-              style: Bk.sans(16, FontWeight.w700, c.ink)),
+    final hint = widget.places.available
+        ? 'Where to? Search or hold the map'
+        : 'Hold the map where you want to go';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StickerCard(
+          padding: const EdgeInsets.symmetric(horizontal: Bk.s4),
+          child: Row(children: [
+            Icon(Icons.search_rounded, color: c.ink),
+            const SizedBox(width: Bk.s2),
+            Expanded(
+              child: TextField(
+                controller: _ctrl,
+                focusNode: _focus,
+                enabled: widget.places.available,
+                onChanged: _onChanged,
+                textInputAction: TextInputAction.search,
+                style: Bk.sans(18, FontWeight.w700, c.ink),
+                decoration: InputDecoration(
+                  border: InputBorder.none,
+                  hintText: hint,
+                  hintStyle: Bk.sans(18, FontWeight.w600, c.inkMuted),
+                  contentPadding:
+                      const EdgeInsets.symmetric(vertical: Bk.s4),
+                ),
+              ),
+            ),
+            if (_ctrl.text.isNotEmpty)
+              IconButton(
+                tooltip: 'Clear',
+                onPressed: () => setState(() {
+                  _ctrl.clear();
+                  _results = const [];
+                  _error = null;
+                }),
+                icon: Icon(Icons.close_rounded, color: c.inkMuted),
+              ),
+          ]),
         ),
-      ]),
+        if (_error != null || _results.isNotEmpty) ...[
+          const SizedBox(height: Bk.s2),
+          StickerCard(
+            padding: const EdgeInsets.symmetric(vertical: Bk.s1),
+            child: _error != null
+                ? Padding(
+                    padding: const EdgeInsets.all(Bk.s3),
+                    child: Text(_error!,
+                        style: Bk.sans(15, FontWeight.w700, c.inkMuted)),
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final r in _results.take(5))
+                        ListTile(
+                          minTileHeight: Bk.tapMin,
+                          leading: Icon(Icons.place_rounded, color: c.ink),
+                          title: Text(r.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Bk.sans(16, FontWeight.w800, c.ink)),
+                          subtitle: r.subtitle.isEmpty
+                              ? null
+                              : Text(r.subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Bk.sans(
+                                      13, FontWeight.w600, c.inkMuted)),
+                          onTap: () => _pick(r),
+                        ),
+                    ],
+                  ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -269,6 +431,7 @@ class _ManeuverBanner extends StatelessWidget {
 class _StartPanel extends StatelessWidget {
   const _StartPanel({
     required this.hasDest,
+    required this.destName,
     required this.busy,
     required this.simulate,
     required this.characterCar,
@@ -278,6 +441,7 @@ class _StartPanel extends StatelessWidget {
   });
 
   final bool hasDest, busy, simulate, characterCar;
+  final String? destName;
   final ValueChanged<bool> onSimulate, onCharacterCar;
   final VoidCallback? onGo;
 
@@ -301,7 +465,11 @@ class _StartPanel extends StatelessWidget {
           busy
               ? const Center(child: CircularProgressIndicator())
               : StickerButton(
-                  label: hasDest ? 'Go' : 'Pick a spot first',
+                  label: !hasDest
+                      ? 'Pick a spot first'
+                      : destName == null
+                          ? 'Go'
+                          : 'Go to $destName',
                   icon: Icons.navigation_rounded,
                   onPressed: hasDest ? onGo : null,
                 ),

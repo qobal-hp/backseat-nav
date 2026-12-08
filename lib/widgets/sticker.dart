@@ -89,26 +89,29 @@ class _StickerButtonState extends State<StickerButton> {
           constraints: const BoxConstraints(minHeight: Bk.tapMin),
           padding: const EdgeInsets.symmetric(horizontal: Bk.s6),
           decoration: BoxDecoration(
-            color: enabled ? widget.color : widget.color.withValues(alpha: 0.45),
+            // Disabled: plain surface, muted text, no colour wash.
+            color: enabled ? widget.color : c.surface,
             borderRadius: BorderRadius.circular(Bk.rMd),
             border: Border.all(color: c.outline, width: Bk.strokeThick),
-            boxShadow: [
-              BoxShadow(color: c.outline, offset: Offset(0, shadow)),
-            ],
+            boxShadow: enabled
+                ? [BoxShadow(color: c.outline, offset: Offset(0, shadow))]
+                : const [],
           ),
           child: Row(
             mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (widget.icon != null) ...[
-                Icon(widget.icon, color: widget.textColor, size: 22),
+                Icon(widget.icon,
+                    color: enabled ? widget.textColor : c.inkMuted, size: 22),
                 const SizedBox(width: Bk.s2),
               ],
               Flexible(
                 child: Text(
                   widget.label,
                   overflow: TextOverflow.ellipsis,
-                  style: Bk.sans(18, FontWeight.w800, widget.textColor),
+                  style: Bk.sans(18, FontWeight.w800,
+                      enabled ? widget.textColor : c.inkMuted),
                 ),
               ),
             ],
