@@ -96,7 +96,7 @@ class _DriveScreenState extends State<DriveScreen> {
     _map = c;
     if (_ready) await c.setMyLocationEnabled(true);
     await _padMap();
-    await c.setTrafficEnabled(true);
+    await c.settings.setTrafficEnabled(true);
     unawaited(_centerOnMe());
   }
 

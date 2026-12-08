@@ -29,6 +29,9 @@ jobs:
         with:
           fetch-depth: 2
 
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
       - name: Re-level existing packs
         if: ${{ github.event.inputs.normalize_only == 'true' }}
         env:
