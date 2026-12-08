@@ -54,6 +54,18 @@ class PackRepository {
     return null;
   }
 
+  /// Where the packs are hosted: `<base>/<packId>.zip`.
+  static const packsBaseUrl = String.fromEnvironment('PACKS_BASE_URL');
+
+  /// Downloads and installs a pack from the pack server.
+  Future<InstallResult> download(String packId) {
+    if (packsBaseUrl.isEmpty) {
+      throw StateError('This build has no pack server set (PACKS_BASE_URL).');
+    }
+    final base = packsBaseUrl.endsWith('/') ? packsBaseUrl : '$packsBaseUrl/';
+    return installFromUrl(packId, Uri.parse('$base$packId.zip'));
+  }
+
   Future<InstallResult> installFromUrl(String packId, Uri url) async {
     final res = await http.get(url);
     if (res.statusCode != 200) {

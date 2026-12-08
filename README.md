@@ -19,9 +19,21 @@ are not spoken; they are shown on screen.
 ## Voice packs
 
 A pack is a zip of `<clip_key>.wav` or `.mp3` files, for example the folder the
-splitter scripts make (`split_santa_pack.py` → `santa/`). Install it in the app
-under **Voice packs → Install from link** with a direct download link.
+splitter scripts make (`split_santa_pack.py` → `santa/`). Packs are hosted at
+`<PACKS_BASE_URL>/<pack_id>.zip` and download with one tap under **Voice packs**.
 The Standard voice needs no pack.
+
+Who can use what (`Persona.access`):
+
+| Access | Voices | How |
+|---|---|---|
+| free | Standard, Harley Grandpa | everyone |
+| pro | every other regular voice | Backseat Pro, US$2.99/month (RevenueCat entitlement `pro`) |
+| limited | seasonal packs (Santa) | US$0.99 each, one-time, not included in Pro |
+
+Build-time settings (`--dart-define`): `PACKS_BASE_URL`, `RC_IOS_KEY`,
+`RC_ANDROID_KEY`. A build without a RevenueCat key unlocks every voice
+(test builds). Prices on screen always come from the store.
 
 ## Build
 

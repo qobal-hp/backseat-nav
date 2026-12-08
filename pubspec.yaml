@@ -19,6 +19,7 @@ dependencies:
   shared_preferences: ^2.3.2
   http: ^1.2.2
   archive: ^3.6.1
+  purchases_flutter: ^12.1.0
   google_fonts: ^6.2.1
 
 dev_dependencies:
