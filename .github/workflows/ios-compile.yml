@@ -14,7 +14,7 @@ on:
 
 jobs:
   compile:
-    runs-on: macos-latest
+    runs-on: macos-15-intel # arm64 Macs were out of capacity on 2026-12-08
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
