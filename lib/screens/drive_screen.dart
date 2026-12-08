@@ -181,6 +181,7 @@ class _DriveScreenState extends State<DriveScreen> {
   @override
   Widget build(BuildContext context) {
     final guiding = _nav.phase == NavPhase.guiding;
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       body: Stack(
         children: [
@@ -198,13 +199,26 @@ class _DriveScreenState extends State<DriveScreen> {
                 children: [
                   if (guiding) _ManeuverBanner(info: _nav.info),
                   if (!guiding && _nav.phase != NavPhase.arrived)
-                    _SearchBox(
-                      places: _places,
-                      near: () => _nav.position.value,
-                      onPicked: _pickPlace,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _BackButton(
+                            onPressed: () => Navigator.of(context).maybePop()),
+                        const SizedBox(width: Bk.s2),
+                        Expanded(
+                          child: _SearchBox(
+                            places: _places,
+                            near: () => _nav.position.value,
+                            onPicked: _pickPlace,
+                          ),
+                        ),
+                      ],
                     ),
                   const Spacer(),
-                  if (guiding)
+                  // Keyboard up: hide the bottom panel so suggestions have room.
+                  if (typing && !guiding)
+                    const SizedBox.shrink()
+                  else if (guiding)
                     StickerButton(
                       label: 'End trip',
                       icon: Icons.close_rounded,
@@ -235,6 +249,30 @@ class _DriveScreenState extends State<DriveScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Round back button that matches the sticker style.
+class _BackButton extends StatelessWidget {
+  const _BackButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = BkColors.of(context);
+    return StickerCard(
+      padding: EdgeInsets.zero,
+      child: SizedBox(
+        width: 58,
+        height: 58,
+        child: IconButton(
+          tooltip: 'Back',
+          onPressed: onPressed,
+          icon: Icon(Icons.arrow_back_rounded, color: c.ink, size: 26),
+        ),
       ),
     );
   }
