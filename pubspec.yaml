@@ -20,6 +20,7 @@ dependencies:
   http: ^1.2.2
   archive: ^3.6.1
   google_fonts: ^6.2.1
+  purchases_flutter: ^12.1.0
 
 dev_dependencies:
   flutter_test:

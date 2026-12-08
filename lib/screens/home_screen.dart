@@ -7,6 +7,7 @@ import '../widgets/sticker.dart';
 import '../widgets/vehicle_painter.dart';
 import 'drive_screen.dart';
 import 'packs_screen.dart';
+import 'paywall_screen.dart';
 
 /// Persona picker: who rides along on this trip.
 class HomeScreen extends StatefulWidget {
@@ -23,7 +24,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _ready(Persona p) => p.usesDeviceVoice || widget.s.packs.isInstalled(p.id);
 
+  bool _unlocked(Persona p) => widget.s.store.canUse(p);
+
   Future<void> _pick(Persona p) async {
+    if (!_unlocked(p)) {
+      final bought = await Navigator.of(context).push<bool>(MaterialPageRoute(
+          builder: (_) => PaywallScreen(widget.s, persona: p)));
+      if (!mounted) return;
+      setState(() {});
+      if (bought != true) return;
+    }
     if (!_ready(p)) {
       await _openPacks(p);
       if (!_ready(p)) return;
@@ -85,6 +95,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   persona: personas[i],
                   selected: personas[i].id == _selected,
                   ready: _ready(personas[i]),
+                  locked: !_unlocked(personas[i]),
+                  price: personas[i].limited
+                      ? widget.s.store.productPrices[personas[i].productId]
+                      : null,
                   onTap: () => _pick(personas[i]),
                   onSample: _ready(personas[i])
                       ? () => _sample(personas[i])
@@ -113,6 +127,8 @@ class _PersonaTile extends StatelessWidget {
     required this.persona,
     required this.selected,
     required this.ready,
+    required this.locked,
+    required this.price,
     required this.onTap,
     required this.onSample,
   });
@@ -120,6 +136,8 @@ class _PersonaTile extends StatelessWidget {
   final Persona persona;
   final bool selected;
   final bool ready;
+  final bool locked;
+  final String? price;
   final VoidCallback onTap;
   final VoidCallback? onSample;
 
@@ -168,11 +186,24 @@ class _PersonaTile extends StatelessWidget {
                     const SizedBox(height: Bk.s1),
                     Text(p.tagline,
                         style: Bk.sans(14, FontWeight.w700, c.inkMuted)),
-                    if (!ready)
+                    if (locked || !ready)
                       Padding(
                         padding: const EdgeInsets.only(top: Bk.s1),
-                        child: Text('Tap to download',
-                            style: Bk.sans(12, FontWeight.w800, Bk.sky)),
+                        child: Row(children: [
+                          if (locked) ...[
+                            Icon(Icons.lock_rounded, size: 14, color: c.ink),
+                            const SizedBox(width: Bk.s1),
+                          ],
+                          Text(
+                            !locked
+                                ? 'Tap to download'
+                                : p.limited
+                                    ? 'One-time ${price ?? r'$0.99'}'
+                                    : 'Included with Backseat Plus',
+                            style: Bk.sans(12, FontWeight.w800,
+                                locked ? c.ink : Bk.sky),
+                          ),
+                        ]),
                       ),
                   ],
                 ),
