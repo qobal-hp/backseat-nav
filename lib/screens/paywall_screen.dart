@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../main.dart';
 import '../packs/persona.dart';
@@ -158,14 +159,33 @@ class _PaywallScreenState extends State<PaywallScreen> {
                 style: Bk.sans(12, FontWeight.w600, c.inkMuted),
               ),
             const SizedBox(height: Bk.s2),
-            // Real links go here once the Terms and Privacy pages exist;
-            // App Review rejects subscriptions without them.
-            Text('Terms of Use · Privacy Policy',
-                textAlign: TextAlign.center,
-                style: Bk.sans(12, FontWeight.w700, c.inkMuted)),
+            // App Review rejects subscriptions without these two links.
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                TextButton(
+                  onPressed: () => _open(termsUrl),
+                  child: Text('Terms of Use',
+                      style: Bk.sans(13, FontWeight.w800, c.inkMuted)),
+                ),
+                Text('·', style: Bk.sans(13, FontWeight.w800, c.inkMuted)),
+                TextButton(
+                  onPressed: () => _open(privacyUrl),
+                  child: Text('Privacy Policy',
+                      style: Bk.sans(13, FontWeight.w800, c.inkMuted)),
+                ),
+              ],
+            ),
           ],
         ),
       ),
     );
   }
 }
+
+const _legal = 'https://claude.ai/artifact/8BfzY3sJTzAveuKj34Bson';
+const termsUrl = '$_legal#terms';
+const privacyUrl = '$_legal#privacy';
+
+Future<void> _open(String url) =>
+    launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
