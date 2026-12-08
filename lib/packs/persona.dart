@@ -27,6 +27,7 @@ class Persona {
     this.access = Access.subscription,
     this.productId,
     this.sample,
+    this.hasSpicy = false,
   }) : assert(access != Access.limited || productId != null);
 
   /// Also the pack folder name on disk.
@@ -52,7 +53,15 @@ class Persona {
 
   /// Clip key played by the sample button.
   final String? sample;
+
+  /// The pack also carries adult-language takes, stored as
+  /// `spicy__<key>`. They play only when Spicy mode is on; every other clip
+  /// comes from the clean pack.
+  final bool hasSpicy;
 }
+
+/// File-name prefix of a Spicy take inside a pack.
+const spicyPrefix = 'spicy__';
 
 const _ink = Color(0xFF1B1F3B);
 const _cream = Color(0xFFFFF6E5);
@@ -78,6 +87,25 @@ const List<Persona> personas = [
     vehicle: Vehicle.chopper,
     access: Access.free,
     sample: 'reroute_again',
+    hasSpicy: true,
+  ),
+  Persona(
+    id: 'sports_announcer',
+    name: 'The Announcer',
+    tagline: 'Every left turn is a touchdown.',
+    color: Color(0xFF4D8DFF),
+    onColor: _ink,
+    vehicle: Vehicle.raceCar,
+    sample: 'reroute',
+  ),
+  Persona(
+    id: 'worried_mom',
+    name: 'Worried Mom',
+    tagline: 'Did you check your mirrors? Both of them?',
+    color: Color(0xFFFF8FB1),
+    onColor: _ink,
+    vehicle: Vehicle.sedan,
+    sample: 'route_start',
   ),
   Persona(
     id: 'santa',

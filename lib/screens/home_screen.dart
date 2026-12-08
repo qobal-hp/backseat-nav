@@ -21,6 +21,32 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late String _selected = widget.s.packs.selectedPersonaId;
+  late bool _spicy = widget.s.packs.spicy;
+
+  Future<void> _setSpicy(bool on) async {
+    if (on) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Turn on Spicy mode?'),
+          content: const Text(
+              'Some voices will use strong language, including the F-word. '
+              "For adults only. Think about who's in the car."),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Keep it clean')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Turn on')),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    await widget.s.packs.setSpicy(on);
+    if (mounted) setState(() => _spicy = on);
+  }
 
   bool _ready(Persona p) => p.usesDeviceVoice || widget.s.packs.isInstalled(p.id);
 
@@ -86,6 +112,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Bk.s4),
+              child: StickerCard(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: Bk.s4, vertical: Bk.s1),
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _spicy,
+                  onChanged: _setSpicy,
+                  title: Text('Spicy mode',
+                      style: Bk.sans(17, FontWeight.w800, c.ink)),
+                  subtitle: Text('Adult language. Off = family friendly.',
+                      style: Bk.sans(13, FontWeight.w700, c.inkMuted)),
+                ),
+              ),
+            ),
             Expanded(
               child: ListView.separated(
                 padding: const EdgeInsets.all(Bk.s4),
@@ -94,6 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 itemBuilder: (_, i) => _PersonaTile(
                   persona: personas[i],
                   selected: personas[i].id == _selected,
+                  spicy: _spicy && personas[i].hasSpicy,
                   ready: _ready(personas[i]),
                   locked: !_unlocked(personas[i]),
                   price: personas[i].limited
@@ -126,6 +169,7 @@ class _PersonaTile extends StatelessWidget {
   const _PersonaTile({
     required this.persona,
     required this.selected,
+    required this.spicy,
     required this.ready,
     required this.locked,
     required this.price,
@@ -135,6 +179,7 @@ class _PersonaTile extends StatelessWidget {
 
   final Persona persona;
   final bool selected;
+  final bool spicy;
   final bool ready;
   final bool locked;
   final String? price;
@@ -181,6 +226,10 @@ class _PersonaTile extends StatelessWidget {
                       if (p.limited) ...[
                         const SizedBox(width: Bk.s2),
                         const Badge2('LIMITED'),
+                      ],
+                      if (spicy) ...[
+                        const SizedBox(width: Bk.s2),
+                        const Badge2('SPICY'),
                       ],
                     ]),
                     const SizedBox(height: Bk.s1),

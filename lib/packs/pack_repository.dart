@@ -35,6 +35,12 @@ class PackRepository {
   final SharedPreferences _prefs;
 
   static const _selectedKey = 'selected_persona';
+  static const _spicyKey = 'spicy_mode';
+
+  /// Adult-language takes on. Off by default.
+  bool get spicy => _prefs.getBool(_spicyKey) ?? false;
+
+  Future<void> setSpicy(bool on) => _prefs.setBool(_spicyKey, on);
 
   String get selectedPersonaId => _prefs.getString(_selectedKey) ?? 'standard';
 
