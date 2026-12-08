@@ -1,0 +1,68 @@
+name: Voice packs
+
+# Builds a voice pack zip for each line file changed in a push, with the
+# ElevenLabs API, and attaches it to the "packs" release. Only changed files
+# are built, so an unrelated push never spends credits.
+on:
+  push:
+    branches: [main]
+    paths: ["tool/voice_lines/*.json"]
+  workflow_dispatch:
+    inputs:
+      packs:
+        description: "Line files to build, space separated (e.g. worried_mom)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Check the API key is set
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          if [ -z "$ELEVENLABS_API_KEY" ]; then
+            echo "::error::Add the ELEVENLABS_API_KEY secret in GitHub (Settings > Secrets and variables > Actions), then push the line files again."
+            exit 1
+          fi
+
+      - name: Pick the packs to build
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            files=""
+            for p in ${{ github.event.inputs.packs }}; do files="$files tool/voice_lines/$p.json"; done
+          else
+            files=$(git diff --name-only HEAD~1 HEAD -- 'tool/voice_lines/*.json' | tr '\n' ' ')
+          fi
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          echo "Building: $files"
+
+      - name: Generate
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          for f in ${{ steps.pick.outputs.files }}; do
+            [ -f "$f" ] && python3 tool/make_pack.py "$f" out/
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-packs
+          path: out/*.zip
+
+      - name: Attach to the packs release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view packs >/dev/null 2>&1 || \
+            gh release create packs --title "Voice packs" --notes "Voice pack zips built by the Voice packs workflow."
+          gh release upload packs out/*.zip --clobber

@@ -1,0 +1,29 @@
+{
+ "pack": "harley_grandpa_spicy",
+ "voice_id": "XocCN3mfAOYeD7ZFatVN",
+ "model_id": "eleven_v4",
+ "file_prefix": "spicy__",
+ "lines": {
+  "route_start": "[gruff] Alright, saddle up. Grandpa's leadin' this ride, so keep the hell up.",
+  "turn_left_soon": "hang a left. And signal, for God's sake.",
+  "turn_sharp_left_now": "Hard left! Hold on to your damn helmet!",
+  "turn_sharp_right_now": "Hard right! Don't you dare drop her, dammit!",
+  "turn_u_turn_now": "[sighs] Well, shit. Swing her all the way around.",
+  "merge_now": "Merge on in. Don't be a pussycat about it.",
+  "off_ramp_soon": "exit's comin' up. Miss it and I swear to God we're campin' out here.",
+  "roundabout_enter_now": "Into the roundabout. Don't go 'round twice like a damn tourist.",
+  "roundabout_exit_5": "[laughs] Fifth exit. What the fuck kinda circle is this?",
+  "reroute": "[sighs] Missed it? Son of a bitch. Fine. Turnin' us around.",
+  "reroute_again": "[growls] AGAIN? Are you fuckin' kiddin' me? Forty years on the road and I ain't never seen nothin' like you.",
+  "slowdown_still_fastest": "Traffic up ahead. Goddamn cagers. Still the fastest way, so settle in.",
+  "road_closed": "[annoyed] Road's shut. Oh, for fuck's sake. Findin' us another way.",
+  "crash_ahead": "Wreck up ahead. Some jackass wasn't payin' attention. Slow down.",
+  "speeding": "[stern] Ease off, speed demon. I ain't bailin' your ass out.",
+  "route_not_found": "Can't find a way there. Where the hell are you tryin' to go?",
+  "gps_lost": "Lost the damn signal. Just ride by feel, like the old days.",
+  "gps_restored": "Got the signal back. 'Bout damn time.",
+  "destination_now": "[chuckles] We're here, goddammit. Kill the engine, grab a beer. Root beer. You're drivin'.",
+  "chatter_1": "[chuckles] Long road. Reminds me of seventy-nine. Lost a tooth and a wife on Route 66.",
+  "chatter_2": "You doin' alright? Stay awake, dammit, I ain't carryin' your ass."
+ }
+}

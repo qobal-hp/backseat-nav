@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../voice/clip_keys.dart';
+import 'persona.dart';
 
 class InstallResult {
   InstallResult(this.packId, this.found, this.missing);
@@ -83,7 +84,9 @@ class PackRepository {
       if (dot <= 0) continue;
       final key = name.substring(0, dot);
       final ext = name.substring(dot + 1).toLowerCase();
-      if (!allClipKeys.contains(key)) continue;
+      final base =
+          key.startsWith(spicyPrefix) ? key.substring(spicyPrefix.length) : key;
+      if (!allClipKeys.contains(base)) continue;
       if (!const ['mp3', 'wav', 'm4a'].contains(ext)) continue;
       await File('${staging.path}/$key.$ext')
           .writeAsBytes(entry.content as List<int>, flush: true);
