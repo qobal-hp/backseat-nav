@@ -1,0 +1,50 @@
+# iOS builds for Backseat run on Codemagic (Mac machines) and go to TestFlight.
+# A build starts when a tag named ios-* is pushed, so Mac minutes are only
+# spent on purpose. Android builds stay on GitHub Actions.
+workflows:
+  ios-testflight:
+    name: Backseat iOS TestFlight
+    integrations:
+      app_store_connect: Tableback Codemagic
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: ios-*
+          include: true
+    environment:
+      flutter: stable
+      xcode: latest
+      groups:
+        - backseat_maps # holds MAPS_API_KEY
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: app.backseat.nav
+    scripts:
+      - name: Check the Maps key is set
+        script: |
+          test -n "$MAPS_API_KEY" || { echo "MAPS_API_KEY missing in group backseat_maps"; exit 1; }
+      - name: Create and configure the iOS project
+        script: bash tool/setup_ios.sh
+      - name: Get packages
+        script: flutter pub get
+      - name: Unit tests
+        script: flutter test
+      - name: Apply App Store signing
+        script: xcode-project use-profiles
+      - name: Build IPA
+        script: |
+          flutter build ipa --release \
+            --build-number="$PROJECT_BUILD_NUMBER" \
+            --export-options-plist=/Users/builder/export_options.plist \
+            --dart-define=MAPS_API_KEY="$MAPS_API_KEY"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false

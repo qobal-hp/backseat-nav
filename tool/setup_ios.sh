@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Creates the iOS project with `flutter create` and applies Backseat's settings.
+# Safe to run more than once. Runs on the Mac build machine (Codemagic).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+BUNDLE_ID="app.backseat.nav"
+PLIST="ios/Runner/Info.plist"
+PBX="ios/Runner.xcodeproj/project.pbxproj"
+PB=/usr/libexec/PlistBuddy
+
+flutter config --enable-swift-package-manager
+flutter create --platforms=ios --org app.backseat --project-name backseat . >/dev/null
+
+# Bundle id and minimum iOS (the Navigation SDK needs iOS 17).
+sed -i '' -E "s/PRODUCT_BUNDLE_IDENTIFIER = app\.backseat\.backseat/PRODUCT_BUNDLE_IDENTIFIER = ${BUNDLE_ID}/g" "$PBX"
+sed -i '' -E "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 17.0;/g" "$PBX"
+
+# Maps key loader.
+cp tool/ios/AppDelegate.swift ios/Runner/AppDelegate.swift
+
+set_string() { $PB -c "Delete :$1" "$PLIST" 2>/dev/null || true; $PB -c "Add :$1 string $2" "$PLIST"; }
+set_string CFBundleDisplayName "Backseat"
+set_string DART_DEFINES '$(DART_DEFINES)'
+set_string NSLocationWhenInUseUsageDescription "Backseat uses your location to give turn-by-turn directions."
+set_string NSLocationAlwaysAndWhenInUseUsageDescription "Backseat keeps giving directions while the screen is off."
+set_string NSMotionUsageDescription "Motion data helps keep your position accurate while navigating."
+$PB -c "Delete :ITSAppUsesNonExemptEncryption" "$PLIST" 2>/dev/null || true
+$PB -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST"
+
+# Keep guiding and talking in the background.
+$PB -c "Delete :UIBackgroundModes" "$PLIST" 2>/dev/null || true
+$PB -c "Add :UIBackgroundModes array" "$PLIST"
+$PB -c "Add :UIBackgroundModes:0 string location" "$PLIST"
+$PB -c "Add :UIBackgroundModes:1 string audio" "$PLIST"
+
+grep -c "${BUNDLE_ID};" "$PBX" >/dev/null || { echo "bundle id not set"; exit 1; }
+echo "iOS project ready: ${BUNDLE_ID}, iOS 17.0"

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -52,7 +53,10 @@ class NavSession extends ChangeNotifier {
   Future<bool> ensureReady() async {
     if (_ready) return true;
     _set(NavPhase.starting);
-    final perm = await Permission.locationWhenInUse.request();
+    // On iOS the app asks for location natively at launch (AppDelegate).
+    final perm = Platform.isIOS
+        ? PermissionStatus.granted
+        : await Permission.locationWhenInUse.request();
     if (!perm.isGranted) {
       _set(NavPhase.idle, err: 'Location permission is needed to navigate.');
       return false;
