@@ -11,6 +11,8 @@ PB=/usr/libexec/PlistBuddy
 
 flutter config --enable-swift-package-manager
 flutter create --platforms=ios --org app.backseat --project-name backseat . >/dev/null
+# flutter create adds a counter-app sample test that does not apply here.
+git ls-files --error-unmatch test/widget_test.dart >/dev/null 2>&1 || rm -f test/widget_test.dart
 
 # Bundle id and minimum iOS (the Navigation SDK needs iOS 17).
 sed -i '' -E "s/PRODUCT_BUNDLE_IDENTIFIER = app\.backseat\.backseat/PRODUCT_BUNDLE_IDENTIFIER = ${BUNDLE_ID}/g" "$PBX"
