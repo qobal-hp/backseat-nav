@@ -1,0 +1,194 @@
+import 'package:flutter/material.dart';
+
+import '../main.dart';
+import '../packs/persona.dart';
+import '../theme/backseat_theme.dart';
+import '../widgets/sticker.dart';
+import '../widgets/vehicle_painter.dart';
+import 'drive_screen.dart';
+import 'packs_screen.dart';
+
+/// Persona picker: who rides along on this trip.
+class HomeScreen extends StatefulWidget {
+  const HomeScreen(this.s, {super.key});
+
+  final AppServices s;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late String _selected = widget.s.packs.selectedPersonaId;
+
+  bool _ready(Persona p) => p.usesDeviceVoice || widget.s.packs.isInstalled(p.id);
+
+  Future<void> _pick(Persona p) async {
+    if (!_ready(p)) {
+      await _openPacks(p);
+      if (!_ready(p)) return;
+    }
+    setState(() => _selected = p.id);
+    await widget.s.packs.select(p.id);
+    widget.s.voice.persona = p;
+  }
+
+  Future<void> _openPacks([Persona? focus]) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => PacksScreen(widget.s, focus: focus)));
+    if (mounted) setState(() {});
+  }
+
+  void _sample(Persona p) {
+    final key = p.sample;
+    if (key == null) return;
+    widget.s.voice.persona = p;
+    widget.s.voice.preview(key);
+    // The sample is a one-off; the chosen rider stays for the trip.
+    Future.delayed(const Duration(seconds: 6),
+        () => widget.s.voice.persona = personaById(_selected));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = BkColors.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Bk.s4, Bk.s8, Bk.s4, Bk.s2),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text("Who's riding\nwith you?",
+                        style: Bk.display(40, c.ink)),
+                  ),
+                  IconButton(
+                    tooltip: 'Voice packs',
+                    iconSize: 28,
+                    constraints: const BoxConstraints(
+                        minWidth: Bk.tapMin, minHeight: Bk.tapMin),
+                    onPressed: _openPacks,
+                    icon: Icon(Icons.download_rounded, color: c.ink),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.all(Bk.s4),
+                itemCount: personas.length,
+                separatorBuilder: (_, _) => const SizedBox(height: Bk.s4),
+                itemBuilder: (_, i) => _PersonaTile(
+                  persona: personas[i],
+                  selected: personas[i].id == _selected,
+                  ready: _ready(personas[i]),
+                  onTap: () => _pick(personas[i]),
+                  onSample: _ready(personas[i])
+                      ? () => _sample(personas[i])
+                      : null,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Bk.s4, 0, Bk.s4, Bk.s4),
+              child: StickerButton(
+                label: "Let's drive",
+                icon: Icons.navigation_rounded,
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => DriveScreen(widget.s))),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PersonaTile extends StatelessWidget {
+  const _PersonaTile({
+    required this.persona,
+    required this.selected,
+    required this.ready,
+    required this.onTap,
+    required this.onSample,
+  });
+
+  final Persona persona;
+  final bool selected;
+  final bool ready;
+  final VoidCallback onTap;
+  final VoidCallback? onSample;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = BkColors.of(context);
+    final p = persona;
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: '${p.name}. ${p.tagline}',
+      child: GestureDetector(
+        onTap: onTap,
+        child: StickerCard(
+          selected: selected,
+          child: Row(
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                padding: const EdgeInsets.all(Bk.s2),
+                decoration: BoxDecoration(
+                  color: p.color,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.outline, width: Bk.strokeThick),
+                ),
+                child: CustomPaint(
+                    painter: VehiclePainter(p.vehicle, c.surface)),
+              ),
+              const SizedBox(width: Bk.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Flexible(
+                        child: Text(p.name,
+                            overflow: TextOverflow.ellipsis,
+                            style: Bk.display(22, c.ink)),
+                      ),
+                      if (p.limited) ...[
+                        const SizedBox(width: Bk.s2),
+                        const Badge2('LIMITED'),
+                      ],
+                    ]),
+                    const SizedBox(height: Bk.s1),
+                    Text(p.tagline,
+                        style: Bk.sans(14, FontWeight.w700, c.inkMuted)),
+                    if (!ready)
+                      Padding(
+                        padding: const EdgeInsets.only(top: Bk.s1),
+                        child: Text('Tap to download',
+                            style: Bk.sans(12, FontWeight.w800, Bk.sky)),
+                      ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Play a sample',
+                constraints: const BoxConstraints(
+                    minWidth: Bk.tapMin, minHeight: Bk.tapMin),
+                onPressed: onSample,
+                icon: Icon(Icons.play_circle_fill_rounded,
+                    size: 36, color: onSample == null ? c.inkMuted : c.ink),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

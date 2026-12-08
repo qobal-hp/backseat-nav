@@ -1,0 +1,103 @@
+import 'dart:io';
+
+import 'package:archive/archive.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../voice/clip_keys.dart';
+
+class InstallResult {
+  InstallResult(this.packId, this.found, this.missing);
+
+  final String packId;
+  final int found;
+  final List<String> missing;
+
+  bool get complete => missing.isEmpty;
+}
+
+/// Voice packs live on disk as `<documents>/packs/<packId>/<clipKey>.(mp3|wav)`.
+///
+/// A pack is installed from a zip of those files. The zip may hold them at the
+/// top level or inside one folder (the splitter scripts make `santa/...`).
+class PackRepository {
+  PackRepository._(this._root, this._prefs);
+
+  static Future<PackRepository> open() async {
+    final docs = await getApplicationDocumentsDirectory();
+    final root = Directory('${docs.path}/packs');
+    await root.create(recursive: true);
+    return PackRepository._(root, await SharedPreferences.getInstance());
+  }
+
+  final Directory _root;
+  final SharedPreferences _prefs;
+
+  static const _selectedKey = 'selected_persona';
+
+  String get selectedPersonaId => _prefs.getString(_selectedKey) ?? 'standard';
+
+  Future<void> select(String personaId) =>
+      _prefs.setString(_selectedKey, personaId);
+
+  Directory _dir(String packId) => Directory('${_root.path}/$packId');
+
+  bool isInstalled(String packId) => _dir(packId).existsSync();
+
+  /// Path of a clip, or null when the pack does not have it.
+  String? clipPath(String packId, String key) {
+    for (final ext in const ['mp3', 'wav', 'm4a']) {
+      final f = File('${_dir(packId).path}/$key.$ext');
+      if (f.existsSync()) return f.path;
+    }
+    return null;
+  }
+
+  Future<InstallResult> installFromUrl(String packId, Uri url) async {
+    final res = await http.get(url);
+    if (res.statusCode != 200) {
+      throw HttpException('Download failed (${res.statusCode})', uri: url);
+    }
+    return installFromZipBytes(packId, res.bodyBytes);
+  }
+
+  Future<InstallResult> installFromZipBytes(
+      String packId, List<int> zipBytes) async {
+    final archive = ZipDecoder().decodeBytes(zipBytes);
+    final staging = Directory('${_root.path}/.$packId.tmp');
+    if (staging.existsSync()) await staging.delete(recursive: true);
+    await staging.create(recursive: true);
+
+    final found = <String>{};
+    for (final entry in archive) {
+      if (!entry.isFile) continue;
+      final name = entry.name.split('/').last;
+      final dot = name.lastIndexOf('.');
+      if (dot <= 0) continue;
+      final key = name.substring(0, dot);
+      final ext = name.substring(dot + 1).toLowerCase();
+      if (!allClipKeys.contains(key)) continue;
+      if (!const ['mp3', 'wav', 'm4a'].contains(ext)) continue;
+      await File('${staging.path}/$key.$ext')
+          .writeAsBytes(entry.content as List<int>, flush: true);
+      found.add(key);
+    }
+    if (found.isEmpty) {
+      await staging.delete(recursive: true);
+      throw const FormatException('No voice clips found in that zip.');
+    }
+
+    final target = _dir(packId);
+    if (target.existsSync()) await target.delete(recursive: true);
+    await staging.rename(target.path);
+
+    final missing = allClipKeys.difference(found).toList()..sort();
+    return InstallResult(packId, found.length, missing);
+  }
+
+  Future<void> remove(String packId) async {
+    final d = _dir(packId);
+    if (d.existsSync()) await d.delete(recursive: true);
+  }
+}
