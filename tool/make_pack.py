@@ -9,6 +9,7 @@ key or voice id never burns credits line after line.
 """
 import json
 import os
+import subprocess
 import sys
 import time
 import zipfile
@@ -44,6 +45,19 @@ def speak(key: str, voice: str, model: str, text: str) -> bytes:
     raise SystemExit(f"{key}: gave up after retries")
 
 
+def normalize(f: Path) -> None:
+    """Brings a clip to -14 LUFS, peaks under -1 dBTP, so every voice plays
+    as loud as a phone's own navigation prompts."""
+    tmp = f.with_suffix(".norm.mp3")
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-i", str(f),
+         "-af", "loudnorm=I=-14:TP=-1:LRA=11,aresample=44100",
+         "-ac", "1", "-b:a", "128k", str(tmp)],
+        check=True,
+    )
+    tmp.replace(f)
+
+
 def main() -> None:
     spec = json.loads(Path(sys.argv[1]).read_text())
     out = Path(sys.argv[2])
@@ -68,6 +82,9 @@ def main() -> None:
         for n, key in enumerate(pool.map(one, items[1:]), 2):
             if n % 25 == 0:
                 print(f"  {n}/{len(items)}")
+
+    for f in sorted(clips.glob("*.mp3")):
+        normalize(f)
 
     zpath = out / f"{spec['pack']}.zip"
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:

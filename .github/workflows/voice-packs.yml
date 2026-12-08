@@ -11,7 +11,11 @@ on:
     inputs:
       packs:
         description: "Line files to build, space separated (e.g. worried_mom)"
-        required: true
+        required: false
+      normalize_only:
+        description: "Re-level the zips already on the packs release (no credits)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -25,7 +29,17 @@ jobs:
         with:
           fetch-depth: 2
 
+      - name: Re-level existing packs
+        if: ${{ github.event.inputs.normalize_only == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p in out
+          gh release download packs --pattern '*.zip' --dir in
+          python3 tool/normalize_packs.py in/*.zip out/
+
       - name: Check the API key is set
+        if: ${{ github.event.inputs.normalize_only != 'true' }}
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |
@@ -35,6 +49,7 @@ jobs:
           fi
 
       - name: Pick the packs to build
+        if: ${{ github.event.inputs.normalize_only != 'true' }}
         id: pick
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -47,6 +62,7 @@ jobs:
           echo "Building: $files"
 
       - name: Generate
+        if: ${{ github.event.inputs.normalize_only != 'true' }}
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |

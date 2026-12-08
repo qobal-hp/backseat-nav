@@ -96,6 +96,7 @@ class _DriveScreenState extends State<DriveScreen> {
     _map = c;
     if (_ready) await c.setMyLocationEnabled(true);
     await _padMap();
+    await c.setTrafficEnabled(true);
     unawaited(_centerOnMe());
   }
 
@@ -104,7 +105,9 @@ class _DriveScreenState extends State<DriveScreen> {
     final guiding = _nav.phase == NavPhase.guiding;
     await _map?.setPadding(EdgeInsets.only(
       top: guiding ? 150 : 110,
-      bottom: guiding ? 96 : 270,
+      // While guiding, the car sits at the bottom of the padded area, so keep
+      // it well above the End trip button and the speed and report buttons.
+      bottom: guiding ? 230 : 270,
     ));
   }
 

@@ -47,6 +47,13 @@ class VoicePlayer {
     ));
     _session = session;
     await _tts.setLanguage('en-US');
+    await _tts.setVolume(1.0);
+    await _tts.setSharedInstance(true);
+    await _tts.setIosAudioCategory(
+      IosTextToSpeechAudioCategory.playback,
+      [IosTextToSpeechAudioCategoryOptions.duckOthers],
+      IosTextToSpeechAudioMode.voicePrompt,
+    );
     await _tts.setSpeechRate(0.5);
     await _tts.awaitSpeakCompletion(true);
   }
