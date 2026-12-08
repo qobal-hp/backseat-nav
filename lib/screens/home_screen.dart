@@ -65,6 +65,36 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _unlocked(Persona p) => widget.s.store.canUse(p);
 
+  /// Voice being downloaded right now, shown as progress on its tile.
+  String? _downloading;
+
+  Future<bool> _download(Persona p) async {
+    final url = p.packUrl;
+    if (url == null) {
+      await _openPacks(p);
+      return _ready(p);
+    }
+    setState(() => _downloading = p.id);
+    try {
+      await widget.s.packs.installFromUrl(p.id, url);
+      if (widget.s.packs.spicy) {
+        try {
+          await widget.s.packs.addSpicy(p);
+        } catch (_) {/* clean clips still work */}
+      }
+      return true;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text("Couldn't download ${p.name}. "
+                'Check your connection and try again.')));
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => _downloading = null);
+    }
+  }
+
   Future<void> _pick(Persona p) async {
     if (!_unlocked(p)) {
       final bought = await Navigator.of(context).push<bool>(MaterialPageRoute(
@@ -74,8 +104,8 @@ class _HomeScreenState extends State<HomeScreen> {
       if (bought != true) return;
     }
     if (!_ready(p)) {
-      await _openPacks(p);
-      if (!_ready(p)) return;
+      if (_downloading != null) return;
+      if (!await _download(p) || !mounted) return;
     }
     setState(() => _selected = p.id);
     await widget.s.packs.select(p.id);
@@ -91,6 +121,11 @@ class _HomeScreenState extends State<HomeScreen> {
   void _sample(Persona p) {
     final key = p.sample;
     if (key == null) return;
+    if (!_ready(p)) {
+      final asset = p.sampleAsset;
+      if (asset != null) widget.s.voice.previewAsset(asset);
+      return;
+    }
     widget.s.voice.persona = p;
     widget.s.voice.preview(key);
     // The sample is a one-off; the chosen rider stays for the trip.
@@ -151,14 +186,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   selected: personas[i].id == _selected,
                   spicy: _spicy && personas[i].hasSpicy,
                   ready: _ready(personas[i]),
+                  downloading: _downloading == personas[i].id,
                   locked: !_unlocked(personas[i]),
                   price: personas[i].limited
                       ? widget.s.store.productPrices[personas[i].productId]
                       : null,
                   onTap: () => _pick(personas[i]),
-                  onSample: _ready(personas[i])
-                      ? () => _sample(personas[i])
-                      : null,
+                  onSample: personas[i].sample == null
+                      ? null
+                      : () => _sample(personas[i]),
                 ),
               ),
             ),
@@ -184,6 +220,7 @@ class _PersonaTile extends StatelessWidget {
     required this.selected,
     required this.spicy,
     required this.ready,
+    required this.downloading,
     required this.locked,
     required this.price,
     required this.onTap,
@@ -194,6 +231,7 @@ class _PersonaTile extends StatelessWidget {
   final bool selected;
   final bool spicy;
   final bool ready;
+  final bool downloading;
   final bool locked;
   final String? price;
   final VoidCallback onTap;
@@ -248,7 +286,21 @@ class _PersonaTile extends StatelessWidget {
                     const SizedBox(height: Bk.s1),
                     Text(p.tagline,
                         style: Bk.sans(14, FontWeight.w700, c.inkMuted)),
-                    if (locked || !ready)
+                    if (downloading)
+                      Padding(
+                        padding: const EdgeInsets.only(top: Bk.s1),
+                        child: Row(children: [
+                          const SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          const SizedBox(width: Bk.s2),
+                          Text('Downloading...',
+                              style: Bk.sans(12, FontWeight.w800, Bk.sky)),
+                        ]),
+                      )
+                    else if (locked || !ready)
                       Padding(
                         padding: const EdgeInsets.only(top: Bk.s1),
                         child: Row(children: [
@@ -258,7 +310,7 @@ class _PersonaTile extends StatelessWidget {
                           ],
                           Text(
                             !locked
-                                ? 'Tap to download'
+                                ? 'Tap to download (8 MB)'
                                 : p.limited
                                     ? 'One-time ${price ?? r'$0.99'}'
                                     : 'Included with Backseat Plus',

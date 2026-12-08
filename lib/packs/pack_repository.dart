@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -59,6 +60,25 @@ class PackRepository {
       if (f.existsSync()) return f.path;
     }
     return null;
+  }
+
+  /// Copies packs that ship inside the app to disk on first launch, so they
+  /// play like any downloaded pack.
+  Future<void> installBundled() async {
+    for (final p in personas.where((p) => p.bundled)) {
+      if (isInstalled(p.id)) continue;
+      final staging = Directory('${_root.path}/.${p.id}.tmp');
+      if (staging.existsSync()) await staging.delete(recursive: true);
+      await staging.create(recursive: true);
+      for (final key in allClipKeys) {
+        try {
+          final data = await rootBundle.load('assets/packs/${p.id}/$key.mp3');
+          await File('${staging.path}/$key.mp3')
+              .writeAsBytes(data.buffer.asUint8List(), flush: true);
+        } catch (_) {/* a missing clip falls back to the standard voice */}
+      }
+      await staging.rename(_dir(p.id).path);
+    }
   }
 
   /// True when the pack already holds at least one Spicy take.

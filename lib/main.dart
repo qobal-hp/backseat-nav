@@ -19,6 +19,7 @@ class AppServices {
 
   static Future<AppServices> start() async {
     final packs = await PackRepository.open();
+    await packs.installBundled();
     final voice = VoicePlayer(packs);
     await voice.init();
     final store = Store();

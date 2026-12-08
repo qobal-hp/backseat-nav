@@ -29,6 +29,7 @@ class Persona {
     this.sample,
     this.hasSpicy = false,
     this.hosted = false,
+    this.bundled = false,
   }) : assert(access != Access.limited || productId != null);
 
   /// Also the pack folder name on disk.
@@ -62,6 +63,12 @@ class Persona {
 
   /// The pack is on the download host, so the app fetches it with one tap.
   final bool hosted;
+
+  /// The pack ships inside the app (assets/packs/<id>/).
+  final bool bundled;
+
+  /// A short clip bundled in the app, playable before the pack is downloaded.
+  String? get sampleAsset => usesDeviceVoice ? null : 'assets/samples/$id.mp3';
 
   Uri? get packUrl => hosted ? Uri.parse('$packHost$id.zip') : null;
 
@@ -102,6 +109,7 @@ const List<Persona> personas = [
     sample: 'reroute_again',
     hasSpicy: true,
     hosted: true,
+    bundled: true,
   ),
   Persona(
     id: 'sports_announcer',

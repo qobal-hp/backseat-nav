@@ -79,6 +79,18 @@ class VoicePlayer {
     unawaited(_pump());
   }
 
+  /// Plays a voice's bundled sample clip, for a voice not downloaded yet.
+  Future<void> previewAsset(String asset) async {
+    _queue.clear();
+    _interrupt();
+    try {
+      await _player.setAsset(asset);
+      await _player.play();
+    } catch (e) {
+      debugPrint('Sample failed: $e');
+    }
+  }
+
   /// Plays one clip key now, e.g. the sample button on the persona picker.
   Future<void> preview(String key) async {
     _queue.clear();

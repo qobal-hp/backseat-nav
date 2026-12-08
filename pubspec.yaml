@@ -30,3 +30,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # Harley Grandpa ships inside the app so the free voice works offline
+    # from the first launch. Other voices download when picked.
+    - assets/packs/harley_grandpa/
+    - assets/samples/
