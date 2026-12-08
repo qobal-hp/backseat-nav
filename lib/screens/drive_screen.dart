@@ -59,6 +59,26 @@ class _DriveScreenState extends State<DriveScreen> {
     if (!mounted) return;
     setState(() => _ready = ok);
     if (ok) await _map?.setMyLocationEnabled(true);
+    unawaited(_centerOnMe());
+  }
+
+  bool _centered = false;
+
+  /// Moves the camera to the user once, when the screen opens.
+  /// The first GPS fix can take a few seconds, so it retries briefly.
+  Future<void> _centerOnMe() async {
+    for (var i = 0; i < 20 && !_centered && mounted; i++) {
+      final map = _map;
+      if (_ready && map != null) {
+        final me = await map.getMyLocation() ?? _nav.position.value;
+        if (me != null && !_centered && _dest == null) {
+          _centered = true;
+          await map.animateCamera(CameraUpdate.newLatLngZoom(me, 16));
+          return;
+        }
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
   }
 
   void _onNav() {
@@ -76,6 +96,7 @@ class _DriveScreenState extends State<DriveScreen> {
     _map = c;
     if (_ready) await c.setMyLocationEnabled(true);
     await _padMap();
+    unawaited(_centerOnMe());
   }
 
   /// Keeps Google's logo and the map's centre clear of our panels.
