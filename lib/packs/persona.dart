@@ -2,6 +2,12 @@ import 'package:flutter/material.dart';
 
 enum Vehicle { sedan, chopper, sleigh, bumperCar, raceCar, schoolBus }
 
+/// Who can use a voice.
+/// - free: everyone.
+/// - pro: Backseat Pro subscribers.
+/// - limited: a seasonal pack bought once on its own (not part of Pro).
+enum Access { free, pro, limited }
+
 class Persona {
   const Persona({
     required this.id,
@@ -11,7 +17,8 @@ class Persona {
     required this.onColor,
     required this.vehicle,
     this.usesDeviceVoice = false,
-    this.limited = false,
+    this.access = Access.pro,
+    this.productId,
     this.sample,
   });
 
@@ -29,8 +36,13 @@ class Persona {
   /// with no download.
   final bool usesDeviceVoice;
 
+  final Access access;
+
+  /// Store product for a limited pack (one-time purchase).
+  final String? productId;
+
   /// Seasonal packs show the LIMITED badge.
-  final bool limited;
+  bool get limited => access == Access.limited;
 
   /// Clip key played by the sample button.
   final String? sample;
@@ -48,6 +60,7 @@ const List<Persona> personas = [
     onColor: _ink,
     vehicle: Vehicle.sedan,
     usesDeviceVoice: true,
+    access: Access.free,
     sample: 'turn_left_soon',
   ),
   Persona(
@@ -57,6 +70,7 @@ const List<Persona> personas = [
     color: Color(0xFF9C4A26),
     onColor: _cream,
     vehicle: Vehicle.chopper,
+    access: Access.free,
     sample: 'reroute_again',
   ),
   Persona(
@@ -66,7 +80,8 @@ const List<Persona> personas = [
     color: Color(0xFFD7263D),
     onColor: _cream,
     vehicle: Vehicle.sleigh,
-    limited: true,
+    access: Access.limited,
+    productId: 'backseat_pack_santa',
     sample: 'route_start',
   ),
 ];

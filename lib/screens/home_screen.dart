@@ -21,7 +21,9 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late String _selected = widget.s.packs.selectedPersonaId;
 
-  bool _ready(Persona p) => p.usesDeviceVoice || widget.s.packs.isInstalled(p.id);
+  bool _ready(Persona p) =>
+      widget.s.store.canUse(p) &&
+      (p.usesDeviceVoice || widget.s.packs.isInstalled(p.id));
 
   Future<void> _pick(Persona p) async {
     if (!_ready(p)) {
@@ -85,6 +87,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   persona: personas[i],
                   selected: personas[i].id == _selected,
                   ready: _ready(personas[i]),
+                  hint: widget.s.store.canUse(personas[i])
+                      ? 'Tap to download'
+                      : personas[i].limited
+                          ? 'Limited pack · tap to get it'
+                          : 'Pro voice · tap to unlock',
                   onTap: () => _pick(personas[i]),
                   onSample: _ready(personas[i])
                       ? () => _sample(personas[i])
@@ -113,6 +120,7 @@ class _PersonaTile extends StatelessWidget {
     required this.persona,
     required this.selected,
     required this.ready,
+    required this.hint,
     required this.onTap,
     required this.onSample,
   });
@@ -120,6 +128,7 @@ class _PersonaTile extends StatelessWidget {
   final Persona persona;
   final bool selected;
   final bool ready;
+  final String hint;
   final VoidCallback onTap;
   final VoidCallback? onSample;
 
@@ -171,7 +180,7 @@ class _PersonaTile extends StatelessWidget {
                     if (!ready)
                       Padding(
                         padding: const EdgeInsets.only(top: Bk.s1),
-                        child: Text('Tap to download',
+                        child: Text(hint,
                             style: Bk.sans(12, FontWeight.w800, Bk.sky)),
                       ),
                   ],
