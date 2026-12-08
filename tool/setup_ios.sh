@@ -36,5 +36,13 @@ $PB -c "Add :UIBackgroundModes array" "$PLIST"
 $PB -c "Add :UIBackgroundModes:0 string location" "$PLIST"
 $PB -c "Add :UIBackgroundModes:1 string audio" "$PLIST"
 
+# App icon: one 1024 px image, Xcode makes the other sizes.
+ICONSET="ios/Runner/Assets.xcassets/AppIcon.appiconset"
+rm -rf "$ICONSET" && mkdir -p "$ICONSET"
+cp tool/icon/icon_1024.png "$ICONSET/icon_1024.png"
+cat > "$ICONSET/Contents.json" <<'JSON'
+{"images":[{"filename":"icon_1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}
+JSON
+
 grep -c "${BUNDLE_ID};" "$PBX" >/dev/null || { echo "bundle id not set"; exit 1; }
 echo "iOS project ready: ${BUNDLE_ID}, iOS 17.0"
