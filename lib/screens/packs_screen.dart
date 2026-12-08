@@ -23,10 +23,11 @@ class _PacksScreenState extends State<PacksScreen> {
   String? _busy;
 
   Future<void> _install(Persona p) async {
-    final url = await showDialog<String>(
-      context: context,
-      builder: (_) => _UrlDialog(persona: p),
-    );
+    final url = p.packUrl?.toString() ??
+        await showDialog<String>(
+          context: context,
+          builder: (_) => _UrlDialog(persona: p),
+        );
     if (url == null || url.trim().isEmpty || !mounted) return;
     final uri = Uri.tryParse(url.trim());
     if (uri == null || !uri.hasScheme) {
@@ -36,6 +37,11 @@ class _PacksScreenState extends State<PacksScreen> {
     setState(() => _busy = p.id);
     try {
       final r = await widget.s.packs.installFromUrl(p.id, uri);
+      if (widget.s.packs.spicy) {
+        try {
+          await widget.s.packs.addSpicy(p);
+        } catch (_) {/* clean clips still work */}
+      }
       _toast(r.complete
           ? '${p.name} is ready: all ${r.found} clips.'
           : '${p.name} installed with ${r.found} clips. '

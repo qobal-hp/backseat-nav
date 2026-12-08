@@ -61,16 +61,31 @@ class PackRepository {
     return null;
   }
 
-  Future<InstallResult> installFromUrl(String packId, Uri url) async {
+  /// True when the pack already holds at least one Spicy take.
+  bool hasSpicyTakes(String packId) {
+    final d = _dir(packId);
+    return d.existsSync() &&
+        d.listSync().any((f) => f.uri.pathSegments.last.startsWith(spicyPrefix));
+  }
+
+  /// Downloads the Spicy takes into an installed pack, keeping its clean clips.
+  Future<void> addSpicy(Persona p) async {
+    final url = p.spicyUrl;
+    if (url == null || !isInstalled(p.id) || hasSpicyTakes(p.id)) return;
+    await installFromUrl(p.id, url, merge: true);
+  }
+
+  Future<InstallResult> installFromUrl(String packId, Uri url,
+      {bool merge = false}) async {
     final res = await http.get(url);
     if (res.statusCode != 200) {
       throw HttpException('Download failed (${res.statusCode})', uri: url);
     }
-    return installFromZipBytes(packId, res.bodyBytes);
+    return installFromZipBytes(packId, res.bodyBytes, merge: merge);
   }
 
-  Future<InstallResult> installFromZipBytes(
-      String packId, List<int> zipBytes) async {
+  Future<InstallResult> installFromZipBytes(String packId, List<int> zipBytes,
+      {bool merge = false}) async {
     final archive = ZipDecoder().decodeBytes(zipBytes);
     final staging = Directory('${_root.path}/.$packId.tmp');
     if (staging.existsSync()) await staging.delete(recursive: true);
@@ -98,8 +113,15 @@ class PackRepository {
     }
 
     final target = _dir(packId);
-    if (target.existsSync()) await target.delete(recursive: true);
-    await staging.rename(target.path);
+    if (merge && target.existsSync()) {
+      for (final f in staging.listSync().whereType<File>()) {
+        await f.rename('${target.path}/${f.uri.pathSegments.last}');
+      }
+      await staging.delete(recursive: true);
+    } else {
+      if (target.existsSync()) await target.delete(recursive: true);
+      await staging.rename(target.path);
+    }
 
     final missing = allClipKeys.difference(found).toList()..sort();
     return InstallResult(packId, found.length, missing);

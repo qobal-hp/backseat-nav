@@ -28,6 +28,7 @@ class Persona {
     this.productId,
     this.sample,
     this.hasSpicy = false,
+    this.hosted = false,
   }) : assert(access != Access.limited || productId != null);
 
   /// Also the pack folder name on disk.
@@ -58,7 +59,19 @@ class Persona {
   /// `spicy__<key>`. They play only when Spicy mode is on; every other clip
   /// comes from the clean pack.
   final bool hasSpicy;
+
+  /// The pack is on the download host, so the app fetches it with one tap.
+  final bool hosted;
+
+  Uri? get packUrl => hosted ? Uri.parse('$packHost$id.zip') : null;
+
+  /// Adult-language takes, merged into this persona's pack.
+  Uri? get spicyUrl => hasSpicy ? Uri.parse('$packHost${id}_spicy.zip') : null;
 }
+
+/// Where voice pack zips are published (the repo's "packs" release).
+const packHost =
+    'https://github.com/qobal-hp/backseat-nav/releases/download/packs/';
 
 /// File-name prefix of a Spicy take inside a pack.
 const spicyPrefix = 'spicy__';
@@ -97,6 +110,7 @@ const List<Persona> personas = [
     onColor: _ink,
     vehicle: Vehicle.raceCar,
     sample: 'reroute',
+    hosted: true,
   ),
   Persona(
     id: 'worried_mom',
@@ -106,6 +120,7 @@ const List<Persona> personas = [
     onColor: _ink,
     vehicle: Vehicle.sedan,
     sample: 'route_start',
+    hosted: true,
   ),
   Persona(
     id: 'santa',

@@ -46,6 +46,19 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     await widget.s.packs.setSpicy(on);
     if (mounted) setState(() => _spicy = on);
+    if (on) {
+      for (final p in personas.where((p) => p.hasSpicy)) {
+        try {
+          await widget.s.packs.addSpicy(p);
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content: Text("Couldn't download the Spicy lines. "
+                    'Check your connection and try again.')));
+          }
+        }
+      }
+    }
   }
 
   bool _ready(Persona p) => p.usesDeviceVoice || widget.s.packs.isInstalled(p.id);
