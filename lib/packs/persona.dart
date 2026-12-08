@@ -101,6 +101,7 @@ const List<Persona> personas = [
     access: Access.free,
     sample: 'reroute_again',
     hasSpicy: true,
+    hosted: true,
   ),
   Persona(
     id: 'sports_announcer',
@@ -132,6 +133,7 @@ const List<Persona> personas = [
     access: Access.limited,
     productId: 'backseat_santa_2026',
     sample: 'route_start',
+    hosted: true,
   ),
 ];
 

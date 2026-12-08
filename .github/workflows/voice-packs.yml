@@ -12,6 +12,9 @@ on:
       packs:
         description: "Line files to build, space separated (e.g. worried_mom)"
         required: false
+      masters:
+        description: "Cut existing masters: 'pack=URL pack=URL' (no credits)"
+        required: false
       normalize_only:
         description: "Re-level the zips already on the packs release (no credits)"
         type: boolean
@@ -41,8 +44,20 @@ jobs:
           gh release download packs --pattern '*.zip' --dir in
           python3 tool/normalize_packs.py in/*.zip out/
 
+      - name: Cut masters into packs
+        if: ${{ github.event.inputs.masters != '' }}
+        env:
+          MASTERS: ${{ github.event.inputs.masters }}
+        run: |
+          mkdir -p out
+          for pair in $MASTERS; do
+            pack="${pair%%=*}"; url="${pair#*=}"
+            curl -sSfL -o "/tmp/$pack.master" "$url"
+            python3 tool/split_master.py "$pack" "/tmp/$pack.master" out/
+          done
+
       - name: Check the API key is set
-        if: ${{ github.event.inputs.normalize_only != 'true' }}
+        if: ${{ github.event.inputs.normalize_only != 'true' && github.event.inputs.masters == '' }}
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |
@@ -52,7 +67,7 @@ jobs:
           fi
 
       - name: Pick the packs to build
-        if: ${{ github.event.inputs.normalize_only != 'true' }}
+        if: ${{ github.event.inputs.normalize_only != 'true' && github.event.inputs.masters == '' }}
         id: pick
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -65,7 +80,7 @@ jobs:
           echo "Building: $files"
 
       - name: Generate
-        if: ${{ github.event.inputs.normalize_only != 'true' }}
+        if: ${{ github.event.inputs.normalize_only != 'true' && github.event.inputs.masters == '' }}
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |
