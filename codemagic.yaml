@@ -20,8 +20,10 @@ workflows:
       groups:
         - backseat_maps # holds MAPS_API_KEY
       ios_signing:
-        distribution_type: app_store
-        bundle_identifier: app.backseat.nav
+        provisioning_profiles:
+          - backseat_app_store
+        certificates:
+          - tableback_distribution # same Apple distribution certificate
     scripts:
       - name: Check the Maps key is set
         script: |
