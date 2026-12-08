@@ -29,4 +29,4 @@ android/key.properties
 .env
 
 # iOS project is generated on the build machine by tool/setup_ios.sh
-ios/
+/ios/
