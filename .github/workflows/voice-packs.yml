@@ -15,6 +15,9 @@ on:
       masters:
         description: "Cut existing masters: 'pack=URL pack=URL' (no credits)"
         required: false
+      crowd:
+        description: "Add crowd to the announcer: 'BED_URL CHEER_URL' (no credits)"
+        required: false
       normalize_only:
         description: "Re-level the zips already on the packs release (no credits)"
         type: boolean
@@ -56,8 +59,28 @@ jobs:
             python3 tool/split_master.py "$pack" "/tmp/$pack.master" out/
           done
 
+      - name: Add crowd to the announcer
+        if: ${{ github.event.inputs.crowd != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CROWD: ${{ github.event.inputs.crowd }}
+        run: |
+          set -- $CROWD
+          curl -sSfL -o /tmp/bed.mp3 "$1"
+          curl -sSfL -o /tmp/cheer.mp3 "$2"
+          mkdir -p in out
+          # Always mix onto the clean voice, kept as its own release file,
+          # so a second run never stacks crowd on crowd.
+          if ! gh release download packs --pattern sports_announcer_clean.zip --dir in; then
+            gh release download packs --pattern sports_announcer.zip --dir in
+            cp in/sports_announcer.zip out/sports_announcer_clean.zip
+            mv in/sports_announcer.zip in/sports_announcer_clean.zip
+          fi
+          cp in/sports_announcer_clean.zip in/sports_announcer.zip
+          python3 tool/add_crowd.py in/sports_announcer.zip /tmp/bed.mp3 /tmp/cheer.mp3 out/
+
       - name: Check the API key is set
-        if: ${{ github.event.inputs.normalize_only != 'true' && github.event.inputs.masters == '' }}
+        if: ${{ github.event.inputs.normalize_only != 'true' && github.event.inputs.masters == '' && github.event.inputs.crowd == '' }}
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |
@@ -67,7 +90,7 @@ jobs:
           fi
 
       - name: Pick the packs to build
-        if: ${{ github.event.inputs.normalize_only != 'true' && github.event.inputs.masters == '' }}
+        if: ${{ github.event.inputs.normalize_only != 'true' && github.event.inputs.masters == '' && github.event.inputs.crowd == '' }}
         id: pick
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -80,7 +103,7 @@ jobs:
           echo "Building: $files"
 
       - name: Generate
-        if: ${{ github.event.inputs.normalize_only != 'true' && github.event.inputs.masters == '' }}
+        if: ${{ github.event.inputs.normalize_only != 'true' && github.event.inputs.masters == '' && github.event.inputs.crowd == '' }}
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |
