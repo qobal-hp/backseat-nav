@@ -17,6 +17,8 @@ git ls-files --error-unmatch test/widget_test.dart >/dev/null 2>&1 || rm -f test
 # Bundle id and minimum iOS (the Navigation SDK needs iOS 17).
 sed -i '' -E "s/PRODUCT_BUNDLE_IDENTIFIER = app\.backseat\.backseat/PRODUCT_BUNDLE_IDENTIFIER = ${BUNDLE_ID}/g" "$PBX"
 sed -i '' -E "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 17.0;/g" "$PBX"
+# iPhone only: a phone navigation app, and it spares us iPad store screenshots.
+sed -i '' -E 's/TARGETED_DEVICE_FAMILY = "1,2";/TARGETED_DEVICE_FAMILY = 1;/g' "$PBX"
 
 # Maps key loader.
 cp tool/ios/AppDelegate.swift ios/Runner/AppDelegate.swift
