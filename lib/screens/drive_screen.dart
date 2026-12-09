@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:google_navigation_flutter/google_navigation_flutter.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../main.dart';
 import '../nav/nav_session.dart';
 import '../nav/places_search.dart';
+import '../nav/recent_places.dart';
 import '../theme/backseat_theme.dart';
 import '../widgets/sticker.dart';
 import '../widgets/vehicle_painter.dart';
@@ -24,7 +26,9 @@ class _DriveScreenState extends State<DriveScreen> {
   GoogleNavigationViewController? _map;
   LatLng? _dest;
   String? _destName;
+  String _destAddress = '';
   final PlacesSearch _places = PlacesSearch();
+  RecentPlaces? _recents;
   Marker? _destMarker;
   bool _simulate = false;
   bool _ready = false;
@@ -44,6 +48,9 @@ class _DriveScreenState extends State<DriveScreen> {
     _nav.addListener(_onNav);
     _nav.position.addListener(_moveCar);
     unawaited(_prepare());
+    unawaited(RecentPlaces.open().then((r) {
+      if (mounted) setState(() => _recents = r);
+    }));
   }
 
   @override
@@ -51,6 +58,8 @@ class _DriveScreenState extends State<DriveScreen> {
     _nav.removeListener(_onNav);
     _nav.position.removeListener(_moveCar);
     unawaited(_nav.stop());
+    unawaited(WakelockPlus.disable());
+    _follow?.cancel();
     super.dispose();
   }
 
@@ -104,10 +113,10 @@ class _DriveScreenState extends State<DriveScreen> {
   Future<void> _padMap() async {
     final guiding = _nav.phase == NavPhase.guiding;
     await _map?.setPadding(EdgeInsets.only(
-      top: guiding ? 150 : 110,
-      // While guiding, the car sits at the bottom of the padded area, so keep
-      // it well above the End trip button and the speed and report buttons.
-      bottom: guiding ? 230 : 270,
+      top: guiding ? 170 : 110,
+      // While guiding, the car sits near the bottom of the padded area, so
+      // keep it well above the End trip button and the SDK's own buttons.
+      bottom: guiding ? 340 : 270,
     ));
   }
 
@@ -123,12 +132,14 @@ class _DriveScreenState extends State<DriveScreen> {
     setState(() {
       _dest = p;
       _destName = name;
+      _destAddress = '';
       _destMarker = added.isEmpty ? null : added.first;
     });
   }
 
   Future<void> _pickPlace(PlaceResult r) async {
     await _pickDestination(r.location, name: r.name);
+    _destAddress = r.address;
     await _map?.animateCamera(CameraUpdate.newLatLngZoom(r.location, 15));
   }
 
@@ -147,12 +158,29 @@ class _DriveScreenState extends State<DriveScreen> {
     await map.setNavigationHeaderEnabled(false);
     await map.setNavigationFooterEnabled(false);
     await map.setSpeedLimitIconEnabled(true);
-    await map.followMyLocation(CameraPerspective.tilted);
     await _padMap();
+    await map.followMyLocation(CameraPerspective.tilted, zoomLevel: 17);
+    // The SDK can reset padding once guidance settles; apply it again.
+    _follow?.cancel();
+    _follow = Timer(const Duration(seconds: 2), () async {
+      if (_nav.phase != NavPhase.guiding) return;
+      await _padMap();
+      await _map?.followMyLocation(CameraPerspective.tilted, zoomLevel: 17);
+    });
+    // Keep the screen on for the whole trip.
+    await WakelockPlus.enable();
+    final r = _recents;
+    if (r != null) {
+      await r.addRecent(PlaceResult(_destName ?? 'Dropped pin', _destAddress, dest));
+    }
     if (_characterCar) await _showCar();
   }
 
+  Timer? _follow;
+
   Future<void> _end() async {
+    _follow?.cancel();
+    await WakelockPlus.disable();
     await _nav.stop();
     await _hideCar();
     await _map?.setNavigationUIEnabled(false);
@@ -232,6 +260,7 @@ class _DriveScreenState extends State<DriveScreen> {
                         Expanded(
                           child: _SearchBox(
                             places: _places,
+                            recents: _recents,
                             near: () => _nav.position.value,
                             onPicked: _pickPlace,
                           ),
@@ -306,11 +335,13 @@ class _BackButton extends StatelessWidget {
 class _SearchBox extends StatefulWidget {
   const _SearchBox({
     required this.places,
+    required this.recents,
     required this.near,
     required this.onPicked,
   });
 
   final PlacesSearch places;
+  final RecentPlaces? recents;
   final LatLng? Function() near;
   final ValueChanged<PlaceResult> onPicked;
 
@@ -325,6 +356,18 @@ class _SearchBoxState extends State<_SearchBox> {
   List<PlaceSuggestion> _results = const [];
   String? _error;
   int _query = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() => setState(() {}));
+  }
+
+  void _pickSaved(PlaceResult p) {
+    _focus.unfocus();
+    setState(() => _ctrl.text = p.name);
+    widget.onPicked(p);
+  }
 
   @override
   void dispose() {
@@ -414,6 +457,16 @@ class _SearchBoxState extends State<_SearchBox> {
               ),
           ]),
         ),
+        if (_focus.hasFocus &&
+            _ctrl.text.isEmpty &&
+            widget.recents != null) ...[
+          const SizedBox(height: Bk.s2),
+          _RecentList(
+            recents: widget.recents!,
+            onPick: _pickSaved,
+            onChanged: () => setState(() {}),
+          ),
+        ],
         if (_error != null || _results.isNotEmpty) ...[
           const SizedBox(height: Bk.s2),
           StickerCard(
@@ -536,6 +589,76 @@ class _StartPanel extends StatelessWidget {
                   onPressed: hasDest ? onGo : null,
                 ),
         ],
+      ),
+    );
+  }
+}
+
+/// Starred places first, then recent trips. Shown when the search box is
+/// focused and empty.
+class _RecentList extends StatelessWidget {
+  const _RecentList({
+    required this.recents,
+    required this.onPick,
+    required this.onChanged,
+  });
+
+  final RecentPlaces recents;
+  final ValueChanged<PlaceResult> onPick;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = BkColors.of(context);
+    final saved = recents.saved;
+    final recent =
+        recents.recent.where((r) => !recents.isSaved(r)).toList();
+    if (saved.isEmpty && recent.isEmpty) {
+      return StickerCard(
+        child: Text(
+          'Your trips show up here. Tap the star to keep one.',
+          style: Bk.sans(15, FontWeight.w700, c.inkMuted),
+        ),
+      );
+    }
+    Widget tile(PlaceResult p, bool starred) => ListTile(
+          minTileHeight: Bk.tapMin,
+          leading: Icon(starred ? Icons.star_rounded : Icons.history_rounded,
+              color: starred ? Bk.sun : c.ink),
+          title: Text(p.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Bk.sans(16, FontWeight.w800, c.ink)),
+          subtitle: p.address.isEmpty
+              ? null
+              : Text(p.address,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Bk.sans(13, FontWeight.w600, c.inkMuted)),
+          trailing: IconButton(
+            tooltip: starred ? 'Unstar' : 'Star',
+            icon: Icon(
+                starred ? Icons.star_rounded : Icons.star_outline_rounded,
+                color: starred ? Bk.sun : c.inkMuted),
+            onPressed: () async {
+              await recents.toggleSaved(p);
+              onChanged();
+            },
+          ),
+          onTap: () => onPick(p),
+        );
+    return StickerCard(
+      padding: const EdgeInsets.symmetric(vertical: Bk.s1),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 360),
+        child: ListView(
+          shrinkWrap: true,
+          padding: EdgeInsets.zero,
+          children: [
+            for (final p in saved) tile(p, true),
+            for (final p in recent) tile(p, false),
+          ],
+        ),
       ),
     );
   }
