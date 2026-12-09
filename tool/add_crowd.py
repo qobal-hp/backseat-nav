@@ -40,13 +40,13 @@ def mix(clip: Path, bed: str, cheer: str, out: Path) -> None:
     total = d + tail
     # The bed loops under the whole clip at a low level, fading in and out.
     chain = (
-        f"[1:a]aloop=loop=-1:size=2e9,atrim=0:{total:.2f},volume=0.16,"
+        f"[1:a]aloop=loop=-1:size=2e9,atrim=0:{total:.2f},volume=0.38,"
         f"afade=t=in:d=0.2,afade=t=out:st={max(total - 0.4, 0):.2f}:d=0.4[bed];"
         f"[0:a]apad=pad_dur={tail:.2f}[v];"
     )
     if big:
         chain += (
-            f"[2:a]volume=0.55,adelay={int(max(d - 0.6, 0) * 1000)}:all=1,"
+            f"[2:a]volume=0.9,adelay={int(max(d - 0.6, 0) * 1000)}:all=1,"
             f"atrim=0:{total:.2f},afade=t=out:st={max(total - 0.6, 0):.2f}:d=0.6[ch];"
             "[v][bed][ch]amix=inputs=3:duration=first:normalize=0[m]"
         )
