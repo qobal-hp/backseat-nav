@@ -118,6 +118,8 @@ class VoicePlayer {
           if (gen != _generation) break;
           await _playKey(key, gen);
         }
+        final tail = a.tail;
+        if (tail != null && gen == _generation) await _tts.speak(tail);
         _current = null;
         if (_queue.isEmpty) await _session?.setActive(false);
       }

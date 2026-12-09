@@ -93,9 +93,49 @@ class NavSession extends ChangeNotifier {
         _onGps));
   }
 
-  void _say(List<String> keys, Priority p) {
+  void _say(List<String> keys, Priority p, {String? tail}) {
     _lastSpoke = DateTime.now();
-    voice.say(Announcement(keys, p));
+    voice.say(Announcement(keys, p, tail: tail));
+  }
+
+  /// Step whose road name has been read out, so it is said once per turn.
+  int? _namedStep;
+  DateTime? _lastHazard;
+
+  /// Google shows a hazard or traffic report on the map (e.g. "Low
+  /// visibility ahead"); the character warns out loud too.
+  void promptShown() {
+    if (phase != NavPhase.guiding) return;
+    final now = DateTime.now();
+    if (_lastHazard != null &&
+        now.difference(_lastHazard!) < const Duration(minutes: 1)) {
+      return;
+    }
+    _lastHazard = now;
+    _say(const ['hazard_ahead'], Priority.soon);
+  }
+
+  /// "Exit 15B. I-680 North toward Sacramento", read by the phone voice.
+  static String? roadText(StepInfo s) {
+    String clean(String t) => t
+        .replaceAllMapped(RegExp(r'\bI-(\d+)'), (m) => 'Interstate ${m[1]}')
+        .replaceAllMapped(RegExp(r'\b(US|CA|SR)-(\d+)'),
+            (m) => '${m[1] == 'US' ? 'U.S.' : 'Highway'} ${m[2]}')
+        .replaceAll(RegExp(r'\bN\b'), 'North')
+        .replaceAll(RegExp(r'\bS\b'), 'South')
+        .replaceAll(RegExp(r'\bE\b'), 'East')
+        .replaceAll(RegExp(r'\bW\b'), 'West')
+        .replaceAll('/', ' and ');
+    final ins = s.fullInstructions?.trim();
+    if (ins != null && ins.isNotEmpty) {
+      final exit = s.exitNumber;
+      final body = clean(ins);
+      return exit != null && exit.isNotEmpty && !ins.contains(exit)
+          ? 'Exit $exit. $body'
+          : body;
+    }
+    final road = s.fullRoadName?.trim();
+    return road == null || road.isEmpty ? null : 'Onto ${clean(road)}';
   }
 
   Future<NavigationRouteStatus> routeTo(LatLng destination,
@@ -103,6 +143,7 @@ class NavSession extends ChangeNotifier {
     if (!await ensureReady()) return NavigationRouteStatus.locationUnavailable;
     _set(NavPhase.routing);
     _planner.reset();
+    _namedStep = null;
     _saidArrival = false;
     _lastReroute = null;
 
@@ -175,7 +216,16 @@ class NavSession extends ChangeNotifier {
       if (a.keys.any((k) => k.startsWith('destination') && k.endsWith('_now'))) {
         _saidArrival = true;
       }
-      _say(a.keys, a.priority);
+      String? tail;
+      final n = step.stepNumber;
+      if (a.priority != Priority.now &&
+          n != null &&
+          n != _namedStep &&
+          !a.keys.any((k) => k.startsWith('destination'))) {
+        tail = roadText(step);
+        if (tail != null) _namedStep = n;
+      }
+      _say(a.keys, a.priority, tail: tail);
     }
   }
 

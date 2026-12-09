@@ -46,10 +46,14 @@ class GuidanceTick {
 enum Priority { info, soon, now }
 
 class Announcement {
-  const Announcement(this.keys, this.priority);
+  const Announcement(this.keys, this.priority, {this.tail});
 
   final List<String> keys;
   final Priority priority;
+
+  /// Spoken by the phone's voice after the clips, e.g. the road or exit
+  /// name, which no pre-recorded pack can know.
+  final String? tail;
 
   @override
   String toString() => 'Announcement(${keys.join(' + ')}, ${priority.name})';

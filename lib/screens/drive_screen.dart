@@ -158,6 +158,8 @@ class _DriveScreenState extends State<DriveScreen> {
     await map.setNavigationHeaderEnabled(false);
     await map.setNavigationFooterEnabled(false);
     await map.setSpeedLimitIconEnabled(true);
+    // Google's Report button sat on top of its re-center button.
+    await map.setReportIncidentButtonEnabled(false);
     await _padMap();
     await map.followMyLocation(CameraPerspective.tilted, zoomLevel: 17);
     // The SDK can reset padding once guidance settles; apply it again.
@@ -254,6 +256,9 @@ class _DriveScreenState extends State<DriveScreen> {
               initialNavigationUIEnabledPreference:
                   NavigationUIEnabledPreference.disabled,
               onMapLongClicked: (p) => _pickDestination(p),
+              onPromptVisibilityChanged: (visible) {
+                if (visible) _nav.promptShown();
+              },
             ),
           ),
           if (guiding)
