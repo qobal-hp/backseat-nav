@@ -98,6 +98,8 @@ class NavSession extends ChangeNotifier {
     voice.say(Announcement(keys, p, tail: tail));
   }
 
+  static const readRoadNames = false;
+
   /// Step whose road name has been read out, so it is said once per turn.
   int? _namedStep;
   DateTime? _lastHazard;
@@ -218,7 +220,10 @@ class NavSession extends ChangeNotifier {
       }
       String? tail;
       final n = step.stepNumber;
-      if (a.priority != Priority.now &&
+      // Road names by the phone voice are off for now (mixed voices felt
+      // odd); flip [readRoadNames] to bring them back.
+      if (readRoadNames &&
+          a.priority != Priority.now &&
           n != null &&
           n != _namedStep &&
           !a.keys.any((k) => k.startsWith('destination'))) {
