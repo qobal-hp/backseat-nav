@@ -116,7 +116,7 @@ class _DriveScreenState extends State<DriveScreen> {
       top: guiding ? 170 : 110,
       // While guiding, the car sits near the bottom of the padded area, so
       // keep it well above the End trip button and the SDK's own buttons.
-      bottom: guiding ? 340 : 270,
+      bottom: guiding ? 60 : 270,
     ));
   }
 
@@ -178,6 +178,10 @@ class _DriveScreenState extends State<DriveScreen> {
 
   Timer? _follow;
 
+  /// Height of the strip under the map that holds End trip.
+  static double _endBarHeight(BuildContext context) =>
+      Bk.s4 * 2 + 64 + MediaQuery.paddingOf(context).bottom;
+
   Future<void> _end() async {
     _follow?.cancel();
     await WakelockPlus.disable();
@@ -237,12 +241,29 @@ class _DriveScreenState extends State<DriveScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          GoogleMapsNavigationView(
-            onViewCreated: _onViewCreated,
-            initialNavigationUIEnabledPreference:
-                NavigationUIEnabledPreference.disabled,
-            onMapLongClicked: (p) => _pickDestination(p),
+          // While guiding, the map stops above the End trip bar instead of
+          // running under it. iOS ignores map padding in follow mode, so this
+          // is the only way to be sure the car is never hidden.
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            bottom: guiding ? _endBarHeight(context) : 0,
+            child: GoogleMapsNavigationView(
+              onViewCreated: _onViewCreated,
+              initialNavigationUIEnabledPreference:
+                  NavigationUIEnabledPreference.disabled,
+              onMapLongClicked: (p) => _pickDestination(p),
+            ),
           ),
+          if (guiding)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: _endBarHeight(context),
+              child: ColoredBox(color: BkColors.of(context).ground),
+            ),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(Bk.s4),
