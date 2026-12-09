@@ -95,6 +95,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _showPaywall(Persona p) async {
+    await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => PaywallScreen(widget.s, persona: p)));
+    if (mounted) setState(() {});
+  }
+
   Future<void> _pick(Persona p) async {
     if (!_unlocked(p)) {
       final bought = await Navigator.of(context).push<bool>(MaterialPageRoute(
@@ -192,6 +198,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       ? widget.s.store.productPrices[personas[i].productId]
                       : null,
                   onTap: () => _pick(personas[i]),
+                  // Long-press opens the purchase screen even when already
+                  // unlocked, so it can be seen (and restored) any time.
+                  onLongPress: personas[i].access == Access.free
+                      ? null
+                      : () => _showPaywall(personas[i]),
                   onSample: personas[i].sample == null
                       ? null
                       : () => _sample(personas[i]),
@@ -224,6 +235,7 @@ class _PersonaTile extends StatelessWidget {
     required this.locked,
     required this.price,
     required this.onTap,
+    this.onLongPress,
     required this.onSample,
   });
 
@@ -235,6 +247,7 @@ class _PersonaTile extends StatelessWidget {
   final bool locked;
   final String? price;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final VoidCallback? onSample;
 
   @override
@@ -247,6 +260,7 @@ class _PersonaTile extends StatelessWidget {
       label: '${p.name}. ${p.tagline}',
       child: GestureDetector(
         onTap: onTap,
+        onLongPress: onLongPress,
         child: StickerCard(
           selected: selected,
           child: Row(
