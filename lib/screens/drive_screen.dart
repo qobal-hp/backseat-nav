@@ -601,7 +601,8 @@ class _StartPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           toggle('Simulate the drive (testing)', simulate, onSimulate),
-          toggle('Character car on the map (beta)', characterCar, onCharacterCar),
+          // Character car hidden for 1.0: the marker sat on top of Google's
+          // arrow and looked cheap. Comes back with proper vehicle art.
           const SizedBox(height: Bk.s2),
           busy
               ? const Center(child: CircularProgressIndicator())
