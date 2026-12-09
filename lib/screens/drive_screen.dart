@@ -28,7 +28,6 @@ class _DriveScreenState extends State<DriveScreen> {
   String? _destName;
   String _destAddress = '';
   final PlacesSearch _places = PlacesSearch();
-  final GoogleMapsAutoViewController _auto = GoogleMapsAutoViewController();
   RecentPlaces? _recents;
   Marker? _destMarker;
   bool _simulate = false;
@@ -49,10 +48,6 @@ class _DriveScreenState extends State<DriveScreen> {
     _nav.addListener(_onNav);
     _nav.position.addListener(_moveCar);
     unawaited(_prepare());
-    // Android Auto: the car screen's X ends the trip here too.
-    _auto.listenForCustomNavigationAutoEvents((e) {
-      if (e.event == 'HostStopNavigation' && mounted) unawaited(_end());
-    });
     unawaited(RecentPlaces.open().then((r) {
       if (mounted) setState(() => _recents = r);
     }));
