@@ -30,6 +30,7 @@ class Persona {
     this.hasSpicy = false,
     this.hosted = false,
     this.bundled = false,
+    this.badge,
   }) : assert(access != Access.limited || productId != null);
 
   /// Also the pack folder name on disk.
@@ -52,6 +53,9 @@ class Persona {
   final String? productId;
 
   bool get limited => access == Access.limited;
+
+  /// Optional tag on the tile, such as HOLIDAY for a seasonal voice.
+  final String? badge;
 
   /// Clip key played by the sample button.
   final String? sample;
@@ -138,8 +142,9 @@ const List<Persona> personas = [
     color: Color(0xFFD7263D),
     onColor: _cream,
     vehicle: Vehicle.sleigh,
-    access: Access.limited,
-    productId: 'backseat_santa_2026',
+    // Christmas 2026: Santa comes with Backseat Plus. The one-time
+    // `backseat_santa_2026` product is kept in the store for a later release.
+    badge: 'HOLIDAY',
     sample: 'route_start',
     hosted: true,
   ),

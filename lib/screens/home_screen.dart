@@ -288,9 +288,9 @@ class _PersonaTile extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: Bk.display(22, c.ink)),
                       ),
-                      if (p.limited) ...[
+                      if (p.limited || p.badge != null) ...[
                         const SizedBox(width: Bk.s2),
-                        const Badge2('LIMITED'),
+                        Badge2(p.limited ? 'LIMITED' : p.badge!),
                       ],
                       if (spicy) ...[
                         const SizedBox(width: Bk.s2),
