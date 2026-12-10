@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../main.dart';
 import '../packs/persona.dart';
+import '../packs/pack_repository.dart';
 import '../theme/backseat_theme.dart';
 import '../widgets/sticker.dart';
 import '../widgets/vehicle_painter.dart';
@@ -166,7 +167,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-            Padding(
+            if (PackRepository.spicyModeEnabled)
+              Padding(
               padding: const EdgeInsets.symmetric(horizontal: Bk.s4),
               child: StickerCard(
                 padding: const EdgeInsets.symmetric(
@@ -179,6 +181,34 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: Bk.sans(17, FontWeight.w800, c.ink)),
                   subtitle: Text('Adult language. Off = family friendly.',
                       style: Bk.sans(13, FontWeight.w700, c.inkMuted)),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Bk.s4),
+              child: StickerCard(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: Bk.s4, vertical: Bk.s1),
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  onTap: () => _showPaywall(
+                      personas.firstWhere((p) => p.access == Access.subscription)),
+                  leading: Icon(
+                      widget.s.store.subscribed
+                          ? Icons.verified_rounded
+                          : Icons.lock_open_rounded,
+                      color: c.ink),
+                  title: Text(
+                      widget.s.store.subscribed
+                          ? 'Backseat Plus is on'
+                          : 'Get Backseat Plus',
+                      style: Bk.sans(17, FontWeight.w800, c.ink)),
+                  subtitle: Text(
+                      widget.s.store.subscribed
+                          ? 'Every voice unlocked. Tap to manage.'
+                          : 'Unlock every voice, Santa included.',
+                      style: Bk.sans(13, FontWeight.w700, c.inkMuted)),
+                  trailing: Icon(Icons.chevron_right_rounded, color: c.ink),
                 ),
               ),
             ),

@@ -24,6 +24,23 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   Persona get p => widget.persona;
 
+  @override
+  void initState() {
+    super.initState();
+    widget.s.store.addListener(_changed);
+    widget.s.store.refresh();
+  }
+
+  @override
+  void dispose() {
+    widget.s.store.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
   Future<void> _run(Future<bool> Function() action) async {
     setState(() => _busy = true);
     try {
@@ -73,7 +90,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           ]
         : [
             'Every voice in the garage, plus new ones as they arrive',
-            'Each voice comes with its own ride on the map',
+            'Santa rides along for the holidays',
             'Cancel anytime in your store settings',
           ];
 
@@ -139,7 +156,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
             if (!store.available)
               Padding(
                 padding: const EdgeInsets.only(top: Bk.s3),
-                child: Text('Purchases are not set up in this test build yet.',
+                child: Text('Connecting to the App Store...',
                     textAlign: TextAlign.center,
                     style: Bk.sans(14, FontWeight.w700, c.inkMuted)),
               ),

@@ -30,18 +30,35 @@ class Store extends ChangeNotifier {
 
   String get _key => Platform.isIOS ? _rcAppleKey : _rcGoogleKey;
 
+  bool _configured = false;
+
+  /// Product id of the monthly subscription in App Store Connect / Play.
+  static const plusProductId = 'backseat_plus_monthly';
+
   Future<void> init() async {
     if (_key.isEmpty) return; // store not configured in this build
     try {
-      await Purchases.configure(PurchasesConfiguration(_key));
-      Purchases.addCustomerInfoUpdateListener(_apply);
-      _apply(await Purchases.getCustomerInfo());
+      if (!_configured) {
+        await Purchases.configure(PurchasesConfiguration(_key));
+        Purchases.addCustomerInfoUpdateListener(_apply);
+        _configured = true;
+      }
+      // Configured is enough to buy; a slow or failed network call below must
+      // not leave the purchase button disabled.
       _ready = true;
+      notifyListeners();
+      _apply(await Purchases.getCustomerInfo());
       await _loadPrices();
     } catch (e) {
       debugPrint('Store init failed: $e');
     }
     notifyListeners();
+  }
+
+  /// Called when the purchase screen opens: retries setup and prices if the
+  /// launch-time attempt failed (offline at launch, slow sandbox).
+  Future<void> refresh() async {
+    if (!_ready || subscriptionPrice == null) await init();
   }
 
   bool canUse(Persona p) {
@@ -62,9 +79,7 @@ class Store extends ChangeNotifier {
   }
 
   Future<void> _loadPrices() async {
-    final offering = (await Purchases.getOfferings()).current;
-    final monthly = offering?.availablePackages.firstOrNull;
-    subscriptionPrice = monthly?.storeProduct.priceString;
+    subscriptionPrice = (await _plusProduct())?.priceString;
     final ids = [
       for (final p in personas)
         if (p.productId != null) p.productId!,
@@ -80,10 +95,28 @@ class Store extends ChangeNotifier {
 
   /// Starts the monthly subscription. Returns false if the user cancelled.
   Future<bool> subscribe() async {
-    final offering = (await Purchases.getOfferings()).current;
-    final pkg = offering?.availablePackages.firstOrNull;
-    if (pkg == null) throw const StoreException('Subscription is not available yet.');
-    return _guard(() async => _apply((await Purchases.purchasePackage(pkg)).customerInfo));
+    if (!_ready) await init();
+    final product = await _plusProduct();
+    if (product == null) {
+      throw const StoreException(
+          "Couldn't reach the App Store. Check your connection and try again.");
+    }
+    return _guard(() async =>
+        _apply((await Purchases.purchaseStoreProduct(product)).customerInfo));
+  }
+
+  /// The monthly subscription product: from the current RevenueCat offering,
+  /// or straight from the store if the offering didn't load.
+  Future<StoreProduct?> _plusProduct() async {
+    try {
+      final pkg = (await Purchases.getOfferings()).current?.availablePackages.firstOrNull;
+      if (pkg != null) return pkg.storeProduct;
+    } catch (e) {
+      debugPrint('Offerings failed: $e');
+    }
+    final products = await Purchases.getProducts([plusProductId],
+        productCategory: ProductCategory.subscription);
+    return products.firstOrNull;
   }
 
   /// Buys a limited pack once. Returns false if the user cancelled.

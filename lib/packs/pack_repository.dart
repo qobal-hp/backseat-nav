@@ -37,10 +37,13 @@ class PackRepository {
   final SharedPreferences _prefs;
 
   static const _selectedKey = 'selected_persona';
+  /// Spicy mode is held back from the 1.0 App Store build (App Review 1.1).
+  static const spicyModeEnabled = false;
+
   static const _spicyKey = 'spicy_mode';
 
   /// Adult-language takes on. Off by default.
-  bool get spicy => _prefs.getBool(_spicyKey) ?? false;
+  bool get spicy => spicyModeEnabled && (_prefs.getBool(_spicyKey) ?? false);
 
   Future<void> setSpicy(bool on) => _prefs.setBool(_spicyKey, on);
 
