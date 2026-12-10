@@ -131,15 +131,7 @@ class VoicePlayer {
     }
   }
 
-  /// The Spicy take when Spicy mode is on and the pack has one, else the
-  /// clean clip.
-  String? _clipFor(String key) {
-    if (persona.hasSpicy && _packs.spicy) {
-      final spicy = _packs.clipPath(persona.id, '$spicyPrefix$key');
-      if (spicy != null) return spicy;
-    }
-    return _packs.clipPath(persona.id, key);
-  }
+  String? _clipFor(String key) => _packs.clipPath(persona.id, key);
 
   Future<void> _playKey(String key, int gen) async {
     final path = persona.usesDeviceVoice ? null : _clipFor(key);

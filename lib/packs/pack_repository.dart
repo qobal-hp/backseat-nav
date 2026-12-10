@@ -37,16 +37,6 @@ class PackRepository {
   final SharedPreferences _prefs;
 
   static const _selectedKey = 'selected_persona';
-  /// Spicy mode is held back from the 1.0 App Store build (App Review 1.1).
-  static const spicyModeEnabled = false;
-
-  static const _spicyKey = 'spicy_mode';
-
-  /// Adult-language takes on. Off by default.
-  bool get spicy => spicyModeEnabled && (_prefs.getBool(_spicyKey) ?? false);
-
-  Future<void> setSpicy(bool on) => _prefs.setBool(_spicyKey, on);
-
   String get selectedPersonaId => _prefs.getString(_selectedKey) ?? 'standard';
 
   Future<void> select(String personaId) =>
@@ -84,20 +74,6 @@ class PackRepository {
     }
   }
 
-  /// True when the pack already holds at least one Spicy take.
-  bool hasSpicyTakes(String packId) {
-    final d = _dir(packId);
-    return d.existsSync() &&
-        d.listSync().any((f) => f.uri.pathSegments.last.startsWith(spicyPrefix));
-  }
-
-  /// Downloads the Spicy takes into an installed pack, keeping its clean clips.
-  Future<void> addSpicy(Persona p) async {
-    final url = p.spicyUrl;
-    if (url == null || !isInstalled(p.id) || hasSpicyTakes(p.id)) return;
-    await installFromUrl(p.id, url, merge: true);
-  }
-
   Future<InstallResult> installFromUrl(String packId, Uri url,
       {bool merge = false}) async {
     final res = await http.get(url);
@@ -122,9 +98,7 @@ class PackRepository {
       if (dot <= 0) continue;
       final key = name.substring(0, dot);
       final ext = name.substring(dot + 1).toLowerCase();
-      final base =
-          key.startsWith(spicyPrefix) ? key.substring(spicyPrefix.length) : key;
-      if (!allClipKeys.contains(base)) continue;
+      if (!allClipKeys.contains(key)) continue;
       if (!const ['mp3', 'wav', 'm4a'].contains(ext)) continue;
       await File('${staging.path}/$key.$ext')
           .writeAsBytes(entry.content as List<int>, flush: true);

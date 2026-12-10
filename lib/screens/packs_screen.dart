@@ -37,11 +37,6 @@ class _PacksScreenState extends State<PacksScreen> {
     setState(() => _busy = p.id);
     try {
       final r = await widget.s.packs.installFromUrl(p.id, uri);
-      if (widget.s.packs.spicy) {
-        try {
-          await widget.s.packs.addSpicy(p);
-        } catch (_) {/* clean clips still work */}
-      }
       _toast(r.complete
           ? '${p.name} is ready: all ${r.found} clips.'
           : '${p.name} installed with ${r.found} clips. '
