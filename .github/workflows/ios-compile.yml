@@ -2,14 +2,9 @@ name: iOS compile check
 
 # Compiles the iOS app without signing, on GitHub's Mac machines, to catch
 # iOS build errors quickly. Signed builds and TestFlight stay on Codemagic.
+# Manual only: GitHub's Mac minutes are billed at 10x, and Codemagic
+# already compiles every TestFlight build.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "tool/**"
-      - "lib/**"
-      - "pubspec.yaml"
-      - ".github/workflows/ios-compile.yml"
   workflow_dispatch:
 
 jobs:
