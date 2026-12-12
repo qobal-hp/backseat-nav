@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../packs/persona.dart';
 
@@ -32,10 +33,38 @@ class Store extends ChangeNotifier {
 
   bool _configured = false;
 
+  /// Google Play reviewers must reach paid content but cannot buy it, so
+  /// Android takes a reviewer code (given only in the Play Console's
+  /// app-access notes). Never on iOS: Apple forbids unlocking by code.
+  static const _reviewCode = 'BACKSEAT-REVIEW-2026';
+  static const _reviewKey = 'review_unlock_v1';
+  bool _reviewUnlocked = false;
+  bool get reviewCodeSupported => Platform.isAndroid;
+
+  Future<bool> redeemReviewCode(String code) async {
+    if (!reviewCodeSupported ||
+        code.trim().toUpperCase() != _reviewCode) {
+      return false;
+    }
+    _reviewUnlocked = true;
+    subscribed = true;
+    (await SharedPreferences.getInstance()).setBool(_reviewKey, true);
+    notifyListeners();
+    return true;
+  }
+
   /// Product id of the monthly subscription in App Store Connect / Play.
   static const plusProductId = 'backseat_plus_monthly';
 
   Future<void> init() async {
+    if (reviewCodeSupported && !_reviewUnlocked) {
+      _reviewUnlocked =
+          (await SharedPreferences.getInstance()).getBool(_reviewKey) ?? false;
+      if (_reviewUnlocked) {
+        subscribed = true;
+        notifyListeners();
+      }
+    }
     if (_key.isEmpty) return; // store not configured in this build
     try {
       if (!_configured) {
@@ -73,7 +102,8 @@ class Store extends ChangeNotifier {
   }
 
   void _apply(CustomerInfo info) {
-    subscribed = info.entitlements.active.containsKey(voicesEntitlement);
+    subscribed = _reviewUnlocked ||
+        info.entitlements.active.containsKey(voicesEntitlement);
     owned = info.allPurchasedProductIdentifiers.toSet();
     notifyListeners();
   }

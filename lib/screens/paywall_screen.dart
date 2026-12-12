@@ -73,6 +73,37 @@ class _PaywallScreenState extends State<PaywallScreen> {
   void _toast(String m) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
+  Future<void> _reviewCode() async {
+    final ctl = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reviewer code'),
+        content: TextField(
+          controller: ctl,
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, ctl.text),
+              child: const Text('Unlock')),
+        ],
+      ),
+    );
+    if (code == null || !mounted) return;
+    final ok = await widget.s.store.redeemReviewCode(code);
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+    } else {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text("That code didn't work.")));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = BkColors.of(context);
@@ -156,7 +187,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
             if (!store.available)
               Padding(
                 padding: const EdgeInsets.only(top: Bk.s3),
-                child: Text('Connecting to the App Store...',
+                child: Text('Connecting to the store...',
                     textAlign: TextAlign.center,
                     style: Bk.sans(14, FontWeight.w700, c.inkMuted)),
               ),
@@ -166,6 +197,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
               child: Text('Restore purchases',
                   style: Bk.sans(15, FontWeight.w800, c.ink)),
             ),
+            if (store.reviewCodeSupported)
+              TextButton(
+                onPressed: _busy ? null : _reviewCode,
+                child: Text('Have a reviewer code?',
+                    style: Bk.sans(13, FontWeight.w700, c.inkMuted)),
+              ),
             if (!limited)
               Text(
                 'Payment is charged to your Apple or Google account. The '
