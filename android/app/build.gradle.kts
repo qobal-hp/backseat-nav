@@ -43,8 +43,11 @@ android {
 
     buildTypes {
         release {
-            // Debug signing until a release key is set up.
-            signingConfig = signingConfigs.getByName("debug")
+            // Left unsigned for Play builds (ANDROID_UNSIGNED_RELEASE=1): the
+            // bundle is signed with the upload key outside CI, so no key or
+            // password ever lives in the repository or its secrets.
+            signingConfig = if (System.getenv("ANDROID_UNSIGNED_RELEASE") == "1") null
+                else signingConfigs.getByName("debug")
         }
     }
 }

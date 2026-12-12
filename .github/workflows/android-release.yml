@@ -1,0 +1,48 @@
+name: Android release bundle
+
+# Builds an UNSIGNED Play bundle (.aab) and attaches it to a draft release.
+# It is signed with the upload key afterwards, outside CI. Manual only.
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "versionCode (must go up with every Play upload)"
+        required: true
+      rc_google_key:
+        description: "RevenueCat public Google SDK key (goog_...)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build bundle
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+          ANDROID_UNSIGNED_RELEASE: "1"
+        run: >
+          flutter build appbundle --release
+          --build-number=${{ inputs.build_number }}
+          --dart-define=MAPS_API_KEY="$MAPS_API_KEY"
+          --dart-define=RC_GOOGLE_KEY="${{ inputs.rc_google_key }}"
+      - name: Attach to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="android-build-${{ inputs.build_number }}"
+          cp build/app/outputs/bundle/release/app-release.aab "backseat-${{ inputs.build_number }}-unsigned.aab"
+          gh release create "$tag" --draft --title "$tag" --notes "Unsigned Play bundle" "backseat-${{ inputs.build_number }}-unsigned.aab"
