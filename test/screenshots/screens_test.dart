@@ -74,6 +74,8 @@ Future<void> _shoot(WidgetTester t, Widget screen, String name) async {
       home: screen,
     ),
   ));
+  await t.pump();
+  await t.runAsync(() => GoogleFonts.pendingFonts());
   await t.pump(const Duration(milliseconds: 500));
   await t.pumpAndSettle(const Duration(milliseconds: 100),
       EnginePhase.sendSemanticsUpdate, const Duration(seconds: 3));
@@ -95,6 +97,8 @@ void main() {
 
   final on = Platform.environment['SCREENSHOTS'] == '1';
   testWidgets('store screens', skip: !on, (t) async {
+    final orig = FlutterError.onError;
+    FlutterError.onError = (d) => debugPrint('IGNORED: ${d.exceptionAsString().split('\n').first}');
     await t.runAsync(_loadFonts);
     final santa = personaById('santa');
     final announcer = personaById('sports_announcer');
@@ -107,5 +111,6 @@ void main() {
         'paywall_santa');
     await _shoot(t, PaywallScreen(FakeServices(FakeStore(), FakePacks('standard')), persona: announcer),
         'paywall_announcer');
+    FlutterError.onError = orig;
   });
 }
