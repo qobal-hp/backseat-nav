@@ -51,14 +51,6 @@ class FakeServices implements AppServices {
 }
 
 Future<void> _loadFonts() async {
-  final dir = Directory('test/screenshots/fonts');
-  for (final f in dir.listSync().whereType<File>()) {
-    // file name = google_fonts family name, e.g. Nunito_700.ttf
-    final family = f.uri.pathSegments.last.replaceAll('.ttf', '');
-    final loader = FontLoader(family)
-      ..addFont(Future.value(ByteData.view(f.readAsBytesSync().buffer)));
-    await loader.load();
-  }
   final mat = File('test/screenshots/fonts/MaterialIcons-Regular.otf');
   if (mat.existsSync()) {
     await (FontLoader('MaterialIcons')
@@ -101,7 +93,8 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
   });
 
-  testWidgets('store screens', (t) async {
+  final on = Platform.environment['SCREENSHOTS'] == '1';
+  testWidgets('store screens', skip: !on, (t) async {
     await t.runAsync(_loadFonts);
     final santa = personaById('santa');
     final announcer = personaById('sports_announcer');
