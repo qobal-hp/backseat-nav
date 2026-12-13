@@ -24,9 +24,8 @@ jobs:
           set -e
           mkdir -p test/screenshots/fonts
           cd test/screenshots/fonts
-          UA="Mozilla/4.0 (compatible; MSIE 6.0)"
           get() { # family css-query outname
-            url=$(curl -s -A "$UA" "https://fonts.googleapis.com/css2?family=$1" | grep -o 'https://[^)]*\.ttf' | head -1)
+            url=$(curl -s "https://fonts.googleapis.com/css2?family=$1" | grep -o 'https://[^)]*\.ttf' | head -1)
             echo "$3 <- $url"; curl -s -o "$3.ttf" "$url"
           }
           get "Lilita+One" x LilitaOne_regular
@@ -41,4 +40,5 @@ jobs:
         run: |
           cd build/screens && ls -la
           gh release delete screens-${{ github.run_number }} -y || true
-          gh release create screens-${{ github.run_number }} --draft --title "Screens ${{ github.run_number }}" *.png
+          cp ../../test/screenshots/fonts/LilitaOne_regular.ttf ../../test/screenshots/fonts/Nunito_800.ttf .
+          gh release create screens-${{ github.run_number }} --draft --title "Screens ${{ github.run_number }}" *.png *.ttf
