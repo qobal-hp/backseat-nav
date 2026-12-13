@@ -1,0 +1,44 @@
+name: Store screenshots
+
+# Renders real app screens to PNG (widget tests, no device) and attaches them
+# to a draft release. Manual only. Linux runner: free on this public repo.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shoot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Fetch fonts (static TTF per weight, named like google_fonts families)
+        run: |
+          set -e
+          mkdir -p test/screenshots/fonts
+          cd test/screenshots/fonts
+          UA="Mozilla/4.0 (compatible; MSIE 6.0)"
+          get() { # family css-query outname
+            url=$(curl -s -A "$UA" "https://fonts.googleapis.com/css2?family=$1" | grep -o 'https://[^)]*\.ttf' | head -1)
+            echo "$3 <- $url"; curl -s -o "$3.ttf" "$url"
+          }
+          get "Lilita+One" x LilitaOne_regular
+          get "Nunito:wght@400" x Nunito_regular
+          for w in 500 600 700 800 900; do get "Nunito:wght@$w" x Nunito_$w; done
+          cp "$FLUTTER_ROOT/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf" . || true
+          ls -la
+      - run: flutter test test/screenshots/screens_test.dart
+      - name: Attach to draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd build/screens && ls -la
+          gh release delete screens-${{ github.run_number }} -y || true
+          gh release create screens-${{ github.run_number }} --draft --title "Screens ${{ github.run_number }}" *.png
