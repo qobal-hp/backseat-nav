@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:google_navigation_flutter/google_navigation_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../main.dart';
@@ -141,6 +143,19 @@ class _DriveScreenState extends State<DriveScreen> {
     await _pickDestination(r.location, name: r.name);
     _destAddress = r.address;
     await _map?.animateCamera(CameraUpdate.newLatLngZoom(r.location, 15));
+  }
+
+  /// App Review 4.0: let iOS users hand the trip to Apple Maps instead.
+  Future<void> _openAppleMaps() async {
+    final d = _dest;
+    if (d == null) return;
+    final q = <String, String>{
+      'daddr': '${d.latitude},${d.longitude}',
+      'dirflg': 'd',
+      if (_destName != null) 'q': _destName!,
+    };
+    final uri = Uri.https('maps.apple.com', '/', q);
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Future<void> _go() async {
@@ -322,6 +337,9 @@ class _DriveScreenState extends State<DriveScreen> {
                       onSimulate: (v) => setState(() => _simulate = v),
                       onCharacterCar: (v) => setState(() => _characterCar = v),
                       onGo: _ready ? _go : null,
+                      onAppleMaps: Platform.isIOS && _dest != null
+                          ? _openAppleMaps
+                          : null,
                     ),
                 ],
               ),
@@ -579,12 +597,14 @@ class _StartPanel extends StatelessWidget {
     required this.onSimulate,
     required this.onCharacterCar,
     required this.onGo,
+    this.onAppleMaps,
   });
 
   final bool hasDest, busy, simulate, characterCar;
   final String? destName;
   final ValueChanged<bool> onSimulate, onCharacterCar;
   final VoidCallback? onGo;
+  final VoidCallback? onAppleMaps;
 
   @override
   Widget build(BuildContext context) {
@@ -615,6 +635,13 @@ class _StartPanel extends StatelessWidget {
                   icon: Icons.navigation_rounded,
                   onPressed: hasDest ? onGo : null,
                 ),
+          if (onAppleMaps != null && !busy)
+            TextButton.icon(
+              onPressed: onAppleMaps,
+              icon: Icon(Icons.map_rounded, color: c.ink),
+              label: Text('Open in Apple Maps',
+                  style: Bk.sans(15, FontWeight.w800, c.ink)),
+            ),
         ],
       ),
     );
